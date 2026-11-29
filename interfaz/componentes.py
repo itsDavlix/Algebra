@@ -170,6 +170,9 @@ def abrir_ventana(dueno, clave, titulo, tamano="980x640"):
         ventana.lift()
         return ventana
     ventana = tk.Toplevel(dueno)
+    # transient: la ventana de detalle pertenece a la principal; en pantalla completa de macOS
+    # se abre sobre ella y no en otro escritorio.
+    ventana.transient(dueno.winfo_toplevel())
     ventana.title(titulo)
     ventana.configure(background=PALETA["fondo"])
     ventana.geometry(tamano)
@@ -481,7 +484,8 @@ class MenuEjercicios(ttk.Menubutton):
                     menu.add_separator()
                 nivel_actual = ejercicio.dificultad
                 menu.add_command(label=ejercicio.dificultad.upper(), state="disabled")
-            prefijo = f"{ejercicio.documento} · " if getattr(ejercicio, "documento", "") else ""
+            numero = getattr(ejercicio, "numero", None)
+            prefijo = f"{numero} · " if numero else ""      # numeración continua del banco (1–64)
             sufijo = f" · {ejercicio.metodo}" if getattr(ejercicio, "documento", "") in repetidos else ""
             menu.add_command(label=f"   {prefijo}{ejercicio.titulo}{sufijo}", command=lambda e=ejercicio: al_elegir(e))
 

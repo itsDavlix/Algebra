@@ -129,19 +129,6 @@ def determinante(matriz, metodo):
     raise ValueError("Selecciona cofactores o LU.")
 
 
-def formatear_determinante(valor):
-    """Muestra enteros exactos o una aproximación sin redondear valores pequeños a cero."""
-    if valor.denominator == 1:
-        return str(valor.numerator)
-    try:
-        aproximado = asegurar_finito(valor)
-    except ValueError:
-        return str(valor)
-    # La fracción preserva valores que no se pueden representar como decimales finitos.
-    if aproximado == 0 and valor != 0:
-        return str(valor)
-    return f"≈ {aproximado:.12g}"
-
 # ---------------------------------------------------------------------------
 # Eficiencia estimada y procedimiento paso a paso
 # ---------------------------------------------------------------------------

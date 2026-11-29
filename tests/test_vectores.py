@@ -57,9 +57,15 @@ class PruebasVectores(unittest.TestCase):
             [[1, 0], [0, 1]],
         )
         self.assertTrue(independientes)
-        self.assertTrue(any("COMPROBACIÓN" in paso for paso in pasos))
+        self.assertTrue(any("rango = 2" in paso and "2 = 2" in paso for paso in pasos))
         dependientes, _ = vectores_linealmente_independientes_con_pasos(
             [[1, 2], [2, 4]],
         )
         self.assertFalse(dependientes)
         self.assertTrue(vectores_linealmente_independientes([[1, 0], [0, 1]]))
+
+    def test_independencia_con_irracionales_usa_decimales(self):
+        """(√2, 1) y (2, √2) son dependientes; sin fracción exacta se usa el rango con tolerancia."""
+        dependientes, pasos = vectores_linealmente_independientes_con_pasos([[2 ** 0.5, 1], [2, 2 ** 0.5]])
+        self.assertFalse(dependientes)
+        self.assertFalse(any("rango(Aᵀ)" in paso for paso in pasos))

@@ -10,8 +10,10 @@ from tkinter import ttk
 from interfaz.campoMatematico import CampoValor
 from interfaz.dibujos import admite_plano_vectores, dibujo_vectores
 from interfaz.ventanaPlano import abrir_plano
-from interfaz.componentes import PanelProcedimiento, SelectorSegmentado, TablaPaginada, tarjeta
+from interfaz.componentes import MenuEjercicios, PanelProcedimiento, SelectorSegmentado, TablaPaginada, tarjeta
 from interfaz.estilos import PALETA, fuente
+from nucleo.dependencia import independencia_con_pasos
+from nucleo.ejercicios import ejercicios_de
 from nucleo.expresiones import evaluar_valor
 from nucleo.procedimientos_matrices import numero
 from nucleo.procedimientos_sistemas import lineas_paso, titulo_paso
@@ -75,6 +77,7 @@ class VistaVectores(ttk.Frame):
         self.etiqueta_descripcion.grid(row=0, column=1, sticky="ew", padx=(16, 12))
         acciones = ttk.Frame(encabezado)
         acciones.grid(row=0, column=2, sticky="e")
+        MenuEjercicios(acciones, ejercicios_de(("Independencia",)), self.cargar_ejercicio).pack(side="left", padx=(0, 6))
         ttk.Button(acciones, text="Ejemplo", command=self.cargar_ejemplo).pack(side="left", padx=(0, 6))
         ttk.Button(acciones, text="Limpiar", command=self.limpiar).pack(side="left")
         self.selector = SelectorSegmentado(encabezado, OPERACIONES, self.cambiar_operacion)
@@ -179,10 +182,16 @@ class VistaVectores(ttk.Frame):
 
     # ---------------------------------------------------------------- cálculo
     def _conjunto(self):
-        lineas = [l for l in self.texto_conjunto.get("1.0", "end").splitlines() if l.strip()]
+        """Un vector por línea, o como en el documento: «v₁ = (1, 2, 0),  v₂ = (0, 1, 3), …»."""
+        texto = self.texto_conjunto.get("1.0", "end")
+        grupos = re.findall(r"\(([^()]*)\)", texto)
+        lineas = grupos or [l for l in texto.splitlines() if l.strip()]
         if not lineas:
             raise ValueError("Escribe al menos un vector en el conjunto (uno por línea).")
-        return [_leer(l, f"el vector {i}") for i, l in enumerate(lineas, 1)]
+        vectores = [_leer(l, f"el vector {i}") for i, l in enumerate(lineas, 1)]
+        if len({len(v) for v in vectores}) > 1:
+            raise ValueError("Todos los vectores del conjunto deben tener la misma cantidad de componentes.")
+        return vectores
 
     def calcular(self):
         op = self.operacion
@@ -223,8 +232,13 @@ class VistaVectores(ttk.Frame):
                 else:
                     texto = "No es combinación lineal"
             else:
-                independientes, pasos = vectores_linealmente_independientes_con_pasos(self._conjunto())
+                conjunto = self._conjunto()
+                independientes, pasos = vectores_linealmente_independientes_con_pasos(conjunto)
                 texto = "Linealmente independientes" if independientes else "Linealmente dependientes"
+                exacto = independencia_con_pasos(conjunto)
+                if exacto is not None and not independientes:
+                    # Relación no trivial α₁v₁ + … = 0 y un vector despejado.
+                    texto += f"\n{exacto.ecuacion}\n{exacto.despeje}"
         except ValueError as exc:
             self.validacion.configure(text=str(exc), foreground=PALETA["error"])
             return
@@ -265,6 +279,16 @@ class VistaVectores(ttk.Frame):
         self.valor.configure(text="")
         self.tabla.limpiar()
         self.panel.mostrar([])
+
+    def cargar_ejercicio(self, ejercicio):
+        self.cambiar_operacion("Independencia")
+        self.texto_conjunto.configure(state="normal")
+        self.texto_conjunto.delete("1.0", "end")
+        # Un vector por línea para que el conjunto se lea completo sin desplazarse.
+        self.texto_conjunto.insert("1.0", re.sub(r"\)\s*,\s*", ")\n", ejercicio.datos["conjunto"]))
+        self.calcular()
+        self.validacion.configure(text=f"{ejercicio.dificultad} · {ejercicio.fuente}. {ejercicio.justificacion}",
+                                  foreground=PALETA["exito"])
 
     def cargar_ejemplo(self):
         self.v1.set("1, 2, 3")

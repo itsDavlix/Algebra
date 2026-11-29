@@ -250,7 +250,9 @@ def lineas_paso(texto):
             lineas.append((linea, "titulo"))
         elif linea.strip().startswith(("[", "|")) or re.match(r"^\s*[−\-\d]", linea):
             lineas.append((linea, "formula"))
-        elif linea.startswith(("F", "X =", "A⁻¹", "det")):
+        elif linea.startswith(("F", "X =", "A⁻¹", "det", "α =")) or re.match(r"^c[₀-₉]", linea) \
+                or linea.rstrip().endswith(" =") or re.match(r"^[A-Z] es \d+×\d+$", linea) \
+                or re.match(r"^\S.* = 0$", linea):
             lineas.append((linea, "formula"))
         else:
             lineas.append((linea, "normal"))
@@ -276,6 +278,8 @@ class ResultadoDirecto:
     pivotes: tuple = ()       # (fila, columna, valor) antes de normalizar
     intercambios: int = 0
     exacta: tuple = ()        # solución en Fraction cuando se operó con fracciones
+    contradiccion: tuple = None   # (ecuación original, término) si es incompatible
+    general: str = ""             # forma paramétrica (x₁ = … + t₁…) si hay infinitas soluciones
 
     @property
     def convergio(self):
@@ -330,14 +334,17 @@ def resolver_directo(A, b, variables, exacto=False):
     except ErrorSistemaIncompatible as exc:
         return ResultadoDirecto(tuple(variables), tuple(tuple(float(v) for v in fila) for fila in A),
                                 tuple(float(v) for v in b), (), "incompatible",
-                                tuple(exc.pasos) + (f"CONCLUSIÓN. {exc}",), (), det)
+                                tuple(exc.pasos) + (f"CONCLUSIÓN. {exc}",), (), det,
+                                tuple(registro.get("pivotes", ())), registro.get("intercambios", 0), (),
+                                registro.get("contradiccion"))
     exacta = tuple(fila[0] for fila in solucion) if exacto else ()
     escala = max((abs(float(v)) for v in b), default=1.0)
     x = [_limpiar_cero(float(fila[0]), escala) for fila in solucion]
     residuos = tuple(float(bi - sum(a * xj for a, xj in zip(fila, exacta or x))) for fila, bi in zip(A, b))
     return ResultadoDirecto(tuple(variables), tuple(tuple(float(v) for v in fila) for fila in A),
                             tuple(float(v) for v in b), tuple(x), tipo, tuple(pasos), residuos, det,
-                            tuple(registro.get("pivotes", ())), registro.get("intercambios", 0), exacta)
+                            tuple(registro.get("pivotes", ())), registro.get("intercambios", 0), exacta,
+                            None, registro.get("general", ""))
 
 
 def sustitucion_ecuacion(fila, x):
@@ -357,6 +364,31 @@ def sustitucion_ecuacion(fila, x):
         return "0"
     primero = ("−" if partes[0][0] == "−" else "") + partes[0][1]
     return " ".join([primero] + [f"{signo} {termino}" for signo, termino in partes[1:]])
+
+
+def lineas_clasificacion(resultado):
+    """Rangos de A y [A|B], ecuaciones e incógnitas, variables libres o contradicción."""
+    r = resultado
+    m, n = len(r.A), len(r.variables)
+    rango_a = len(r.pivotes)
+    rango_ab = rango_a + (1 if r.tipo == "incompatible" else 0)
+    lineas = [(f"{m} ecuaciones, {n} incógnitas · rango(A) = {rango_a}, rango([A|B]) = {rango_ab}", "formula")]
+    if r.tipo == "incompatible":
+        lineas.append((f"rango(A) = {rango_a} < rango([A|B]) = {rango_ab} → sistema incompatible: no tiene solución.",
+                       "error"))
+        if r.contradiccion:
+            ecuacion, termino = r.contradiccion
+            lineas.append((f"Al eliminar, la ecuación {ecuacion} (combinada con las otras) queda 0 = {g(termino, 8)}: "
+                           "las condiciones no pueden cumplirse a la vez.", "normal"))
+    elif r.tipo == "infinitas":
+        columnas_pivote = {c for _f, c, _v in r.pivotes}
+        libres = [nombre_bonito(v) for j, v in enumerate(r.variables) if j not in columnas_pivote]
+        lineas.append((f"rango(A) = rango([A|B]) = {rango_a} < {n} incógnitas → infinitas soluciones.", "aviso"))
+        lineas.append((f"Variables libres ({n} − {rango_a} = {len(libres)}): {', '.join(libres)}. "
+                       "La solución general (paramétrica) está en el último paso.", "normal"))
+    else:
+        lineas.append((f"rango(A) = rango([A|B]) = {n} = número de incógnitas → solución única.", "ok"))
+    return lineas
 
 
 def lineas_pivotes(resultado):
@@ -404,7 +436,9 @@ def resumen_directo(resultado):
         texto_det = coef(float(det)) if det == det else str(det)
         lineas.append((f"det(A) = {texto_det.replace('-', '−')} ≠ 0 → la solución es única." if det != 0
                        else "det(A) = 0 → no hay solución única.", "ok" if det != 0 else "aviso"))
-    lineas += [("", "normal"), ("3. Resultado", "titulo")]
+    lineas += [("", "normal"), ("3. Clasificación (Rouché–Frobenius)", "titulo")]
+    lineas += lineas_clasificacion(r)
+    lineas += [("", "normal"), ("4. Resultado", "titulo")]
     if r.tipo == "incompatible":
         lineas.append(("El sistema es incompatible: no tiene solución.", "error"))
     else:
@@ -417,8 +451,8 @@ def resumen_directo(resultado):
             lineas.append((f"{nombre_bonito(nombre)} = {exacto_y_decimal(valor)}", "formula"))
         pivotes = lineas_pivotes(r)
         if pivotes:
-            lineas += [("", "normal"), ("4. Pivotes y determinante", "titulo")] + pivotes
-        lineas += [("", "normal"), (f"{5 if pivotes else 4}. Verificación: se sustituye X en cada ecuación",
+            lineas += [("", "normal"), ("5. Pivotes y determinante", "titulo")] + pivotes
+        lineas += [("", "normal"), (f"{6 if pivotes else 5}. Verificación: se sustituye X en cada ecuación",
                                     "titulo")]
         escala = max(1.0, max(abs(x) for x in r.b))
         for i, (fila, bi) in enumerate(zip(r.A, r.b)):

@@ -2,11 +2,11 @@
 
 from fractions import Fraction
 
-from nucleo.numeros import limpiar_numero, asegurar_finito, escala_de, finito_exacto, umbral_cero
+from nucleo.numeros import limpiar_numero, escala_de, finito_exacto, umbral_cero
 from nucleo.matrices import (
     dimensiones, matriz_ampliada_a_texto, matriz_a_texto,
     _buscar_pivote, _normalizar_fila, _eliminar_columna,
-    _texto_paso_gauss_jordan, motivo_intercambio,
+    _texto_paso_gauss_jordan, motivo_intercambio, pivote_a_mano,
 )
 
 
@@ -25,7 +25,7 @@ def _reducir_sistema(a, b, registro=None):
     con los que se comprueba det(A) = (−1)^intercambios · ∏ pivotes.
     """
     if registro is not None:
-        registro.update(pivotes=[], intercambios=0)
+        registro.update(pivotes=[], intercambios=0, contradiccion=None)
     filas_a, columnas_a = dimensiones(a)
     filas_b, columnas_b = dimensiones(b)
     if filas_a != filas_b:
@@ -51,12 +51,16 @@ def _reducir_sistema(a, b, registro=None):
         + matriz_ampliada_a_texto(aumentada, columnas_a)
     ]
     numero_paso = 2
+    origen = list(range(filas_a))      # qué ecuación original ocupa cada fila tras los intercambios
 
     # Busca pivotes y los intercambia para evitar dividir por valores nulos.
     for columna in range(columnas_a):
-        mejor_fila = _buscar_pivote(
-            aumentada, fila_pivote, columna, umbral_a,
-        )
+        if exacto:
+            # Con fracciones no hay redondeo que controlar: se elige el pivote como a mano.
+            mejor_fila, motivo = pivote_a_mano(aumentada, fila_pivote, columna)
+        else:
+            mejor_fila = _buscar_pivote(aumentada, fila_pivote, columna, umbral_a)
+            motivo = None
         if mejor_fila is None:
             pasos.append(
                 f"PASO {numero_paso}. En la columna {columna + 1} no hay pivote no nulo; "
@@ -66,8 +70,9 @@ def _reducir_sistema(a, b, registro=None):
             continue
 
         if mejor_fila != fila_pivote:
-            motivo = motivo_intercambio(aumentada, fila_pivote, mejor_fila, columna)
+            motivo = motivo or motivo_intercambio(aumentada, fila_pivote, mejor_fila, columna)
             aumentada[fila_pivote], aumentada[mejor_fila] = aumentada[mejor_fila], aumentada[fila_pivote]
+            origen[fila_pivote], origen[mejor_fila] = origen[mejor_fila], origen[fila_pivote]
             pasos.append(_texto_paso_gauss_jordan(
                 numero_paso,
                 f"Intercambiar F{fila_pivote + 1} ↔ F{mejor_fila + 1}.",
@@ -113,12 +118,18 @@ def _reducir_sistema(a, b, registro=None):
     # Una fila 0 = valor no nulo demuestra que el sistema es incompatible.
     # Las filas con pivote representan ecuaciones válidas ya normalizadas;
     # solo las restantes pueden representar una contradicción 0 = b.
-    for fila in aumentada[fila_pivote:]:
+    for indice, fila in enumerate(aumentada[fila_pivote:], fila_pivote):
         if all(abs(valor) <= umbral_a for valor in fila[:columnas_a]):
             if any(abs(valor) > umbrales_b[j] for j, valor in enumerate(fila[columnas_a:])):
+                termino = next(v for j, v in enumerate(fila[columnas_a:]) if abs(v) > umbrales_b[j])
+                texto_termino = limpiar_numero(termino, abs(termino)).replace("-", "−")
+                if registro is not None:
+                    registro["contradiccion"] = (origen[indice] + 1, termino)
                 pasos.append(
-                    f"PASO {numero_paso}. Aparece una fila con 0 en todos los coeficientes "
-                    "pero un término independiente distinto de 0. El sistema es incompatible."
+                    f"PASO {numero_paso}. Contradicción en F{indice + 1}: al eliminar, la ecuación "
+                    f"{origen[indice] + 1} (combinada con las otras) se reduce a\n"
+                    f"0·x₁ + … + 0·xₙ = {texto_termino}  →  0 = {texto_termino}\n"
+                    "Ningún valor de las incógnitas la cumple: el sistema es incompatible."
                 )
                 raise ErrorSistemaIncompatible(
                     "No existe una solución: los datos de A y B hacen que el sistema sea incompatible.",
@@ -168,7 +179,11 @@ def _texto_solucion_general(reducida, columnas_pivote, columnas_a, columnas_b, n
                     continue
                 signo = " + " if coeficiente > 0 else " − "
                 magnitud = abs(coeficiente)
-                factor = "" if magnitud == 1 else f"{limpiar_numero(magnitud, magnitud)}·"
+                texto = limpiar_numero(magnitud, magnitud)
+                if nombres:      # como en el cuaderno: 3t₂, (1/4)t₁
+                    factor = "" if magnitud == 1 else (f"({texto})" if "/" in texto else texto)
+                else:
+                    factor = "" if magnitud == 1 else f"{texto}·"
                 expresion += f"{signo}{factor}{parametro(indice_libre)}"
             linea = f"{nombre(columna)} = {expresion}"
             ecuaciones.append(linea.replace("-", "−") if nombres else linea)
@@ -213,9 +228,12 @@ def resolver_sistema_gauss_jordan_con_pasos(a, b, nombre_variable="x", registro=
         f"{detalle_tipo}\n\nX =\n{matriz_a_texto(solucion)}"
     )
     if tipo == "infinitas":
-        paso_solucion += "\n\nSolución general:\n" + _texto_solucion_general(
+        general = _texto_solucion_general(
             reducida, columnas_pivote, columnas_a, columnas_b, nombre_variable, nombres,
         )
+        paso_solucion += "\n\nSolución general:\n" + general
+        if registro is not None:
+            registro["general"] = general
     pasos.append(paso_solucion)
     return solucion, tipo, columnas_pivote, pasos
 
@@ -285,11 +303,3 @@ def verificar_combinacion_lineal_con_pasos(generadores, objetivo):
         )
     )
     return True, coeficientes, tipo, pasos
-
-
-def verificar_combinacion_lineal(generadores, objetivo):
-    """Versión compatible con la API original, sin devolver el texto del procedimiento."""
-    es_combinacion, coeficientes, tipo, _ = verificar_combinacion_lineal_con_pasos(
-        generadores, objetivo
-    )
-    return es_combinacion, coeficientes, tipo

@@ -6,7 +6,7 @@ import unittest
 from fractions import Fraction
 from unittest.mock import patch
 from nucleo.determinantes import (
-    determinante, recomendar_metodo, formatear_determinante,
+    determinante, recomendar_metodo,
     determinante_con_pasos, resumen_eficiencia, validar_entrada_determinante,
 )
 
@@ -58,7 +58,6 @@ class PruebasDeterminantes(unittest.TestCase):
         for metodo in ('cofactores', 'lu'):
             valor = determinante([[1e-100, 0], [0, 1e-100]], metodo)
             self.assertGreater(valor, 0)
-            self.assertNotEqual(formatear_determinante(valor), '0')
             self.assertGreater(determinante([[1e200, 0], [0, 1e200]], metodo), 0)
             self.assertEqual(determinante([[0.5, 0], [0, 0.25]], metodo), Fraction(1, 8))
 

@@ -52,6 +52,8 @@ class PruebasLectura(unittest.TestCase):
         self.assertEqual(leer_vector("(1, 1/2, -2)", 3), [1, 0.5, -2])
         with self.assertRaises(ValueError):
             leer_vector("1, 2", 3)
+        self.assertEqual(leer_vector("2", 3), [2, 2, 2])                  # un número para todas
+        self.assertEqual(leer_vector("1/2", 2), [0.5, 0.5])
 
     def test_ecuacion_legible(self):
         self.assertEqual(ecuacion_texto([-3, -1, 4, 5], -6, ["x", "y", "z", "w"]), "−3x − y + 4z + 5w = −6")

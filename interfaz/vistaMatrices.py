@@ -12,9 +12,9 @@ from interfaz.componentes import ajustar_letra_de_texto, MenuEjercicios, PanelPr
 from interfaz.estilos import PALETA, fuente
 from nucleo.determinantes import recomendar_metodo
 from nucleo.ejercicios import MATRICES_BANCO, ejercicios_de
-from nucleo.procedimientos_matrices import BINARIAS, OPERACIONES, calcular, matriz_texto, numero
+from nucleo.procedimientos_matrices import BINARIAS, OPERACIONES, calcular, evaluar_expresiones, matriz_texto, numero
 from nucleo.procedimientos_sistemas import lineas_paso, titulo_paso
-from nucleo.sistemas_texto import leer_matriz_texto
+from nucleo.sistemas_texto import filas_de_corchetes, leer_matrices_nombradas, leer_matriz_texto
 
 DESCRIPCIONES = {
     "det(A)": "Cofactores (desarrollo por la fila con más ceros) o LU con pivoteo parcial; se comprueba con el otro método.",
@@ -25,7 +25,16 @@ DESCRIPCIONES = {
     "A − B": "Resta entrada por entrada; A y B deben tener el mismo tamaño.",
     "A · B": "cᵢⱼ = Σₖ aᵢₖ bₖⱼ; las columnas de A deben ser tantas como las filas de B.",
     "k · A": "Cada entrada de A se multiplica por el escalar k.",
+    "Expresión": "Combina A, B y C: A + B, 2A − 3B, A·B + C… Varias expresiones separadas por comas se calculan a la vez.",
 }
+NOMBRES = ("A", "B", "C")
+
+
+def matriz_en_filas(matriz):
+    """Texto de la matriz como filas alineadas (lo que se escribe en las tarjetas)."""
+    textos = [[numero(v) for v in fila] for fila in matriz]
+    anchos = [max(len(fila[j]) for fila in textos) for j in range(len(textos[0]))]
+    return "\n".join("  ".join(t.rjust(anchos[j]) for j, t in enumerate(fila)) for fila in textos)
 
 
 def _area_texto(padre, alto=5):
@@ -66,7 +75,7 @@ class VistaMatrices(ttk.Frame):
         encabezado.bind("<Configure>", lambda e: self.etiqueta_descripcion.configure(wraplength=max(200, e.width - 640)))
         acciones = ttk.Frame(encabezado)
         acciones.grid(row=0, column=2, sticky="e")
-        MenuEjercicios(acciones, ejercicios_de(("Inversa", "Determinante")), self.cargar_ejercicio).pack(
+        MenuEjercicios(acciones, ejercicios_de(("Inversa", "Determinante", "Expresión")), self.cargar_ejercicio).pack(
             side="left", padx=(0, 6))
         ttk.Button(acciones, text="Ejemplo", command=self.cargar_ejemplo).pack(side="left", padx=(0, 6))
         ttk.Button(acciones, text="Ver inversa", command=self.mostrar_inversa).pack(side="left", padx=(0, 6))
@@ -78,26 +87,30 @@ class VistaMatrices(ttk.Frame):
         cuerpo = ttk.Frame(self)
         cuerpo.grid(row=1, column=0, sticky="nsew")
         cuerpo.rowconfigure(0, weight=1)
-        cuerpo.columnconfigure((0, 1), weight=1, uniform="matrices")
-        cuerpo.columnconfigure(2, minsize=330)
+        cuerpo.columnconfigure((0, 1, 2), weight=1, uniform="matrices")
+        cuerpo.columnconfigure(3, minsize=300)
         self.textos = {}
         self.estados = {}
-        for columna, nombre in enumerate(("A", "B")):
+        self.marcos = {}
+        for columna, nombre in enumerate(NOMBRES):
             marco = tarjeta(cuerpo, padding=(14, 10), row=0, column=columna, sticky="nsew", padx=(0, 12))
             marco.columnconfigure(0, weight=1)
             marco.rowconfigure(1, weight=1)
-            ttk.Label(marco, text=f"MATRIZ {nombre} · una fila por línea", style="Panel.Seccion.TLabel").grid(
+            ttk.Label(marco, text=f"MATRIZ {nombre}", style="Panel.Seccion.TLabel").grid(
                 row=0, column=0, sticky="w", pady=(0, 6))
             texto = _area_texto(marco)
             texto.grid(row=1, column=0, sticky="nsew")
             texto.bind("<KeyRelease>", lambda _e, n=nombre: self._validar_entrada(n))
-            estado = ttk.Label(marco, style="Panel.Ayuda.TLabel", justify="left", wraplength=300)
+            # Pegar «A = [[…]] B = [[…]]» del documento reparte cada matriz a su tarjeta, en filas.
+            texto.bind("<<Paste>>", lambda _e, n=nombre: self.after_idle(lambda: self._organizar_pegado(n)), add="+")
+            estado = ttk.Label(marco, style="Panel.Ayuda.TLabel", justify="left", wraplength=260)
             estado.grid(row=2, column=0, sticky="ew", pady=(6, 0))
-            self.textos[nombre], self.estados[nombre] = texto, estado
-            if nombre == "B":
-                self.marco_b = marco
+            self.textos[nombre], self.estados[nombre], self.marcos[nombre] = texto, estado, marco
+        self.marco_b = self.marcos["B"]
+        ttk.Label(self.marcos["A"], text="Filas «1 −2 3» o [[1, −2, 3], [0, 4, 5]]", style="Panel.Tenue.TLabel"
+                  ).grid(row=3, column=0, sticky="w", pady=(2, 0))
 
-        lateral = tarjeta(cuerpo, padding=(14, 10), row=0, column=2, sticky="nsew")
+        lateral = tarjeta(cuerpo, padding=(14, 10), row=0, column=3, sticky="nsew")
         lateral.columnconfigure(0, weight=1)
         ttk.Label(lateral, text="OPCIONES", style="Panel.Seccion.TLabel").grid(row=0, column=0, sticky="w")
         self.marco_det = ttk.Frame(lateral, style="Panel.TFrame")
@@ -109,6 +122,17 @@ class VistaMatrices(ttk.Frame):
         self.recomendacion.pack(anchor="w", pady=(4, 0))
         self.campo_k = CampoValor(lateral, "Escalar k", "El escalar k", al_enter=self.calcular)
         self.campo_k.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        self.marco_expresion = ttk.Frame(lateral, style="Panel.TFrame")
+        self.marco_expresion.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        self.marco_expresion.columnconfigure(0, weight=1)
+        ttk.Label(self.marco_expresion, text="Expresiones", style="Panel.Formula.TLabel").grid(row=0, column=0, sticky="w")
+        self.expresion = tk.StringVar(value="A + B")
+        entrada_expresion = ttk.Entry(self.marco_expresion, textvariable=self.expresion, font=fuente(12, mono=True))
+        entrada_expresion.grid(row=1, column=0, sticky="ew", pady=(3, 0))
+        entrada_expresion.bind("<Return>", lambda _e: self.calcular())
+        self.expresion.trace_add("write", lambda *_: self._descartar())
+        ttk.Label(self.marco_expresion, text="Separadas por comas: A + B, A − C, 2A − 3B, A·B",
+                  style="Panel.Tenue.TLabel", wraplength=280, justify="left").grid(row=2, column=0, sticky="w", pady=(3, 0))
         ttk.Checkbutton(lateral, text="Mostrar fracciones exactas", variable=self.fracciones,
                         command=self._refrescar, style="Panel.TCheckbutton").grid(row=3, column=0, sticky="w", pady=(10, 0))
         self.validacion = ttk.Label(lateral, style="Panel.Pendiente.TLabel", justify="left", wraplength=300)
@@ -149,11 +173,22 @@ class VistaMatrices(ttk.Frame):
     def _aplicar_operacion(self):
         self.selector.marcar(self.operacion)
         self.etiqueta_descripcion.configure(text=DESCRIPCIONES[self.operacion])
-        binaria = self.operacion in BINARIAS
+        expresion = self.operacion == "Expresión"
+        binaria = self.operacion in BINARIAS or expresion
         self.textos["B"].configure(state="normal" if binaria else "disabled",
                                    background=PALETA["campo"] if binaria else PALETA["superficie"])
         self.estados["B"].configure(text="" if binaria else "No se usa en esta operación.",
                                     foreground=PALETA["texto_tenue"])
+        # C solo hace falta en «Expresión» (A + B + C, A − C…).
+        if expresion:
+            self.marcos["C"].grid()
+            self.marco_expresion.grid()
+        else:
+            self.marcos["C"].grid_remove()
+            self.marco_expresion.grid_remove()
+        for nombre in ("B", "C"):
+            if binaria and nombre in self.textos:
+                self._validar_entrada(nombre)
         if self.operacion == "det(A)":
             self.marco_det.grid()
         else:
@@ -182,7 +217,13 @@ class VistaMatrices(ttk.Frame):
     def _validar_entrada(self, nombre):
         self._descartar()
         texto = self.textos[nombre].get("1.0", "end").strip()
-        if nombre == "B" and self.operacion not in BINARIAS:
+        if nombre == "B" and self.operacion not in BINARIAS and self.operacion != "Expresión":
+            return
+        if nombre == "C" and self.operacion != "Expresión":
+            return
+        if not texto and nombre != "A" and self.operacion == "Expresión":
+            self.estados[nombre].configure(text="Opcional: solo si la expresión la usa.",
+                                           foreground=PALETA["texto_tenue"])
             return
         if not texto:
             self.estados[nombre].configure(text="Escribe la matriz: valores separados por espacios.",
@@ -202,6 +243,8 @@ class VistaMatrices(ttk.Frame):
 
     # ================================================================ calcular
     def calcular(self):
+        if self.operacion == "Expresión":
+            return self._calcular_expresiones()
         try:
             A = self._leer("A")
             B = self._leer("B") if self.operacion in BINARIAS else None
@@ -215,12 +258,51 @@ class VistaMatrices(ttk.Frame):
                                   foreground=PALETA["texto_suave"])
         self._refrescar()
 
+    def _calcular_expresiones(self):
+        """Evalúa las expresiones con las matrices escritas (las vacías no se definen)."""
+        try:
+            matrices = {n: self._leer(n) for n in NOMBRES if self.textos[n].get("1.0", "end").strip()}
+            if not matrices:
+                raise ValueError("Escribe al menos la matriz A.")
+            resultado = evaluar_expresiones(self.expresion.get(), matrices)
+        except ValueError as exc:
+            self.validacion.configure(text=str(exc), foreground=PALETA["error"])
+            return
+        self.resultado = resultado
+        self.validacion.configure(text="Calculado. Selecciona un paso para ver cada entrada cᵢⱼ.",
+                                  foreground=PALETA["texto_suave"])
+        self._refrescar()
+
+    def _organizar_pegado(self, nombre):
+        """Reparte «A = [[…]] B = [[…]] C = [[…]]» a sus tarjetas y pasa [[…]] a filas alineadas."""
+        texto = self.textos[nombre].get("1.0", "end")
+        definiciones = {n: t for n, t in leer_matrices_nombradas(texto).items() if n in NOMBRES}
+        try:
+            if definiciones:
+                if "C" in definiciones and self.operacion != "Expresión":
+                    self.cambiar_operacion("Expresión")
+                elif len(definiciones) >= 2 and self.operacion not in BINARIAS + ("Expresión",):
+                    self.cambiar_operacion("A + B")
+                if nombre not in definiciones:
+                    self._escribir(nombre, "")
+                for destino, cuerpo in definiciones.items():
+                    self._escribir(destino, matriz_en_filas(leer_matriz_texto(cuerpo, destino)))
+            elif filas_de_corchetes(texto) is not None:
+                self._escribir(nombre, matriz_en_filas(leer_matriz_texto(texto, nombre)))
+        except ValueError:
+            pass        # si el pegado no es válido, se deja tal cual y el aviso de la tarjeta lo explica
+
     def _refrescar(self):
         r = self.resultado
         if r is None:
             return
         fr = self.fracciones.get()
-        if r.operacion == "A⁻¹" and r.valor is None:
+        if r.operacion == "Expresión":
+            resultados = r.datos["resultados"]
+            self.estado.configure(text=f"✓ {len(resultados)} expresiones" if len(resultados) > 1
+                                  else f"✓ {resultados[0][0]}", style="Panel.Exito.TLabel")
+            texto = "\n\n".join(f"{etiqueta} =\n{matriz_texto(m, fr)}" for etiqueta, m in resultados)
+        elif r.operacion == "A⁻¹" and r.valor is None:
             self.estado.configure(text=f"✗ det(A) = {numero(r.determinante)}: A es singular, no tiene inversa.",
                                   style="Panel.Error.TLabel")
             texto = ""
@@ -289,6 +371,16 @@ class VistaMatrices(ttk.Frame):
         self._validar_entrada(nombre)
 
     def cargar_ejercicio(self, ejercicio):
+        if ejercicio.metodo == "Expresión":
+            self.cambiar_operacion("Expresión")
+            for nombre in NOMBRES:
+                datos = ejercicio.datos.get(nombre, "")
+                self._escribir(nombre, matriz_en_filas(leer_matriz_texto(datos, nombre)) if datos else "")
+            self.expresion.set(ejercicio.datos["expresiones"])
+            self.calcular()
+            self.validacion.configure(text=f"{ejercicio.dificultad} · {ejercicio.fuente}. {ejercicio.justificacion}",
+                                      foreground=PALETA["exito"])
+            return
         self.cambiar_operacion("A⁻¹")
         self._escribir("A", ejercicio.datos["matriz"])
         self.calcular()
@@ -301,6 +393,6 @@ class VistaMatrices(ttk.Frame):
         self.calcular()
 
     def limpiar(self):
-        for nombre in ("A", "B"):
+        for nombre in NOMBRES:
             self._escribir(nombre, "")
         self._descartar()

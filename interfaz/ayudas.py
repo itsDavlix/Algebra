@@ -65,31 +65,58 @@ def crear_area_resultado(padre, alto=10, fuente=("TkFixedFont", 11), destacado=F
     return marco, texto
 
 
+def colocar_flotante(capa, widget, separacion=6):
+    """Muestra `capa` (hija de la ventana principal) justo debajo de `widget`, dentro de la ventana.
+
+    Las ayudas y sugerencias son capas de la propia ventana (place), no ventanas aparte: así
+    nunca aparecen en otro escritorio de macOS cuando la calculadora está en pantalla completa,
+    ni detrás de ella en Windows. Si no caben debajo, se muestran encima; nunca salen del borde.
+    """
+    ventana = capa.master
+    capa.update_idletasks()
+    ancho, alto = capa.winfo_reqwidth(), capa.winfo_reqheight()
+    x = widget.winfo_rootx() - ventana.winfo_rootx()
+    y = widget.winfo_rooty() - ventana.winfo_rooty() + widget.winfo_height() + separacion
+    limite_x, limite_y = ventana.winfo_width(), ventana.winfo_height()
+    if y + alto > limite_y:                                   # sin espacio debajo: encima del widget
+        y = widget.winfo_rooty() - ventana.winfo_rooty() - alto - separacion
+    x = max(4, min(x, limite_x - ancho - 4))
+    y = max(4, y)
+    capa.place(x=x, y=y)
+    capa.lift()
+
+
 class AyudaEmergente:
-    """Ayuda emergente (tooltip) que aparece al pasar el cursor sobre un widget."""
+    """Ayuda emergente (tooltip) al pasar el cursor; es una capa dentro de la ventana principal."""
 
     def __init__(self, widget, texto):
         self.widget = widget
         self.texto = texto
         self.ventana = None
-        widget.bind("<Enter>", self._mostrar)
-        widget.bind("<Leave>", self._ocultar)
+        widget.bind("<Enter>", self._mostrar, add="+")
+        widget.bind("<Leave>", self._ocultar, add="+")
 
     def _mostrar(self, _evento=None):
         if self.ventana or not self.texto:
             return
-        x = self.widget.winfo_rootx() + 4
-        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 6
-        self.ventana = tk.Toplevel(self.widget)
-        self.ventana.wm_overrideredirect(True)
-        self.ventana.wm_geometry(f"+{x}+{y}")
-        self.ventana.configure(background=PALETA["borde_fuerte"])
-        tk.Label(
+        try:
+            principal = self.widget.winfo_toplevel()
+        except tk.TclError:
+            return
+        self.ventana = tk.Frame(principal, background=PALETA["borde_fuerte"])
+        self.ventana.colores_propios = True
+        etiqueta = tk.Label(
             self.ventana, text=self.texto, justify="left", padx=8, pady=4,
             background=PALETA["tarjeta"], foreground=PALETA["texto"], font=tipografia(9),
-        ).pack(padx=1, pady=1)
+        )
+        etiqueta.colores_propios = True
+        etiqueta.pack(padx=1, pady=1)
+        colocar_flotante(self.ventana, self.widget)
 
     def _ocultar(self, _evento=None):
         if self.ventana:
-            self.ventana.destroy()
+            try:
+                self.ventana.destroy()
+            except tk.TclError:
+                pass
             self.ventana = None

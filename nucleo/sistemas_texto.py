@@ -48,7 +48,8 @@ def _numero(texto):
 
 
 def _nombre(variable):
-    return variable.replace("_", "")
+    """x_1 → x1 y X1 → x1: Word suele poner en mayúscula la primera letra de cada línea."""
+    return variable.replace("_", "").lower()
 
 
 def _orden_natural(nombre):
@@ -172,10 +173,33 @@ def ecuacion_texto(fila, termino, variables, formato=None):
     return f"{izquierda} = {formato(termino)}".replace("-", "−")
 
 
+_DEFINICION = re.compile(r"\b([A-Z])\s*=\s*(\[\s*\[.*?\]\s*\])", re.S)
+
+
+def filas_de_corchetes(texto):
+    """«[[1, −2, 3], [0, 4, 5]]» (con o sin «A =» delante) → ["1, −2, 3", "0, 4, 5"]; None si no es así."""
+    texto = re.sub(r"^\s*[A-Za-z]\s*=\s*", "", str(texto).strip())
+    if not texto.startswith("[") or "[" not in texto[1:]:
+        return None
+    filas = re.findall(r"\[([^\[\]]*)\]", texto)
+    return filas or None
+
+
+def leer_matrices_nombradas(texto):
+    """Definiciones «A = [[…]]  B = [[…]]» pegadas del documento → {"A": "…", "B": "…"} (en orden)."""
+    return {nombre: cuerpo for nombre, cuerpo in _DEFINICION.findall(str(texto))}
+
+
 def leer_matriz_texto(texto, nombre="A"):
-    """Matriz por filas; cada entrada puede ser 3, -2.5, 1/3, pi o sqrt(2)."""
+    """Matriz por filas; cada entrada puede ser 3, -2.5, 1/3, pi o sqrt(2).
+
+    También acepta la notación de listas del banco: [[1, −2, 3], [0, 4, 5]] o «A = [[…]]».
+    """
     from nucleo.expresiones import evaluar_valor
 
+    filas = filas_de_corchetes(texto)
+    if filas is not None:
+        texto = "\n".join(filas)
     lineas = [linea.strip() for linea in str(texto).replace(";", "\n").splitlines() if linea.strip()]
     if not lineas:
         raise ValueError(f"Escribe la matriz {nombre}: una fila por línea, valores separados por espacios.")
@@ -192,12 +216,18 @@ def leer_matriz_texto(texto, nombre="A"):
 
 
 def leer_vector(texto, n, nombre="x⁽⁰⁾"):
-    """Vector con n componentes separadas por comas o espacios; vacío = vector cero."""
+    """Vector con n componentes separadas por comas o espacios.
+
+    Vacío = vector cero; un solo número vale para todas las componentes (1 → (1, 1, …, 1)).
+    """
     from nucleo.expresiones import evaluar_valor
 
     partes = [p for p in re.split(r"[\s;]+|,\s*", str(texto).strip("()[] ")) if p]
     if not partes:
         return [0.0] * n
+    if len(partes) == 1 and n > 1:
+        return [evaluar_valor(partes[0], f"El valor de {nombre}")] * n
     if len(partes) != n:
-        raise ValueError(f"{nombre} debe tener {n} componentes; tiene {len(partes)}.")
+        raise ValueError(f"{nombre} debe tener {n} componentes (una por incógnita) o un solo número "
+                         f"para todas; tiene {len(partes)}.")
     return [evaluar_valor(p, f"La componente {i} de {nombre}") for i, p in enumerate(partes, 1)]

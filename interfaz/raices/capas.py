@@ -121,4 +121,9 @@ def capas_resultado(metodo, resultado, funcion, elegido=None):
                               discontinua=not enfocado))
             capas.append(Capa("segmento", (paso.actual, 0), (paso.actual, paso.valor_actual),
                               mezclar(color, PALETA["plano"], 0.5), discontinua=True))
+    # Asíntotas que cruzó la iteración: línea vertical roja con su etiqueta.
+    for polo in sorted({paso.polo for paso in pasos if getattr(paso, "polo", None) is not None}):
+        capas.append(Capa("vertical", (polo, 0), color=PALETA["error"], discontinua=True))
+        capas.append(Capa("texto", (polo, 0), texto=f"polo x ≈ {polo:.4g}".replace("-", "−"), color=PALETA["error"],
+                          opciones={"dx": 5, "arriba": True, "anchor": "nw"}))
     return capas

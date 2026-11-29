@@ -220,6 +220,11 @@ def detalle(metodo, resultado, indice):
     ]
     if paso.error_relativo is not None:
         lineas.append((f"   εa = |{xs} − {xn}| / |{xs}| · 100 = {porcentaje(paso.error_relativo)}", "formula"))
+    polo = getattr(paso, "polo", None)
+    if polo is not None:
+        lineas.append((f"⚠ Entre {xn} y {xs} hay una asíntota vertical en x ≈ {n(polo)}: la "
+                       f"{'tangente' if metodo == 'Newton-Raphson' else 'secante'} mandó la iteración a otra "
+                       "rama de f, donde la raíz puede ser otra.", "aviso"))
     return lineas + [("", "normal")] + _parada(resultado, paso, total)
 
 

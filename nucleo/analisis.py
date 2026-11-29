@@ -62,15 +62,19 @@ def muestrear(funcion, a, b, cantidad):
     return [(x, _evaluar(funcion, x)) for x in puntos]
 
 
-def refinar_cambio_de_signo(funcion, a, b, fa, fb, iteraciones=80):
-    """Bisección interna: estrecha [a, b] conservando el cambio de signo."""
+def refinar_cambio_de_signo(funcion, a, b, fa, fb, iteraciones=80, indefinido_es_punto=False):
+    """Bisección interna: estrecha [a, b] conservando el cambio de signo.
+
+    indefinido_es_punto: si el punto medio cae fuera del dominio (p. ej. justo en el polo
+    de una función racional), se devuelve ese punto en vez de None.
+    """
     for _ in range(iteraciones):
         c = a + (b - a) / 2
         if c in (a, b):
             break
         fc = _evaluar(funcion, c)
         if fc is None:
-            return None
+            return c if indefinido_es_punto else None
         if fc == 0:
             return c
         if (fa < 0) != (fc < 0):
@@ -103,10 +107,18 @@ def _limite_de_definicion(funcion, definido, indefinido, iteraciones=60):
 
 def _es_polo(funcion, a, b, fa, fb):
     """Un cambio de signo es un polo si |f| crece al estrecharlo, en vez de acercarse a 0."""
-    c = refinar_cambio_de_signo(funcion, a, b, fa, fb)
+    c = refinar_cambio_de_signo(funcion, a, b, fa, fb, indefinido_es_punto=True)
     if c is None:
         return True, None
     valor = _evaluar(funcion, c)
+    if valor is None:
+        # c cayó en un tramo donde f no se puede evaluar (p. ej. e^(1/x) desborda en (0, 0.0014]):
+        # el punto de la discontinuidad es el borde «más redondo» de ese tramo (aquí x = 0).
+        izquierda = _limite_de_definicion(funcion, a, c)
+        derecha = _limite_de_definicion(funcion, b, c)
+        candidatos = [x for x in (izquierda, derecha, izquierda / 2 + derecha / 2) if a <= x <= b]
+        c = min(candidatos, key=lambda v: len(f"{_redondear_borde(v, a, b):.6g}")) if candidatos else c
+        return True, c
     return (valor is None or abs(valor) > max(abs(fa), abs(fb))), c
 
 
@@ -167,7 +179,38 @@ def discontinuidades(funcion, a, b, cantidad=800):
                 x = _redondear_borde(x if x is not None else xa + (xb - xa) / 2, a, b)
                 hallados.append(Discontinuidad(x, "polo", f"asíntota vertical en x ≈ {_n(x)}: f cambia "
                                                           "de signo pasando por ±∞, no por 0."))
+    # Polos de orden par, como 1/(x − 1)²: f no cambia de signo, pero |f| crece sin límite.
+    paso = (b - a) / cantidad
+    for (xa, fa), (xm, fm), (xb, fb) in zip(muestras, muestras[1:], muestras[2:]):
+        if None in (fa, fm, fb) or not (abs(fm) > abs(fa) and abs(fm) >= abs(fb)):
+            continue
+        if any(abs(p.x - xm) <= 2 * paso for p in hallados):
+            continue
+        x, valor = _pico(funcion, xa, xb)
+        if valor is None or abs(valor) > 1e6 * max(1.0, abs(fm)):
+            x = _redondear_borde(x, a, b)
+            hallados.append(Discontinuidad(x, "polo", f"asíntota vertical en x ≈ {_n(x)}: |f| crece sin "
+                                                      "límite (f no cambia de signo, pero no es continua)."))
     return sorted(hallados, key=lambda p: p.x)
+
+
+def _pico(funcion, a, b, iteraciones=90):
+    """Búsqueda ternaria del máximo de |f| en [a, b]: (x, f(x)), con f(x) None si x queda fuera del dominio."""
+    for _ in range(iteraciones):
+        m1, m2 = a + (b - a) / 3, b - (b - a) / 3
+        if not a < m1 < m2 < b:
+            break
+        f1, f2 = _evaluar(funcion, m1), _evaluar(funcion, m2)
+        if f1 is None:
+            return m1, None
+        if f2 is None:
+            return m2, None
+        if abs(f1) < abs(f2):
+            a = m1
+        else:
+            b = m2
+    x = a + (b - a) / 2
+    return x, _evaluar(funcion, x)
 
 
 def comprobar_continuidad(funcion, a, b):
@@ -300,20 +343,6 @@ def puntos_notables(funcion, a, b, derivada=None, segunda=None, cantidad=600):
     for tipo in TIPOS:
         resultado.extend(por_tipo.get(tipo, [])[:MAXIMO_POR_TIPO])
     return resultado
-
-
-def rango_vertical(funcion, a, b, cantidad=400):
-    """Rango de y robusto (percentiles 5–95 %) para encuadrar sin que un polo lo arruine."""
-    valores = sorted(y for _, y in muestrear(funcion, a, b, cantidad) if y is not None)
-    if not valores:
-        return -1.0, 1.0
-    inferior = valores[int(0.05 * (len(valores) - 1))]
-    superior = valores[int(0.95 * (len(valores) - 1))]
-    inferior, superior = min(inferior, 0.0), max(superior, 0.0)
-    if superior - inferior < 1e-9:
-        inferior, superior = inferior - 1, superior + 1
-    margen = (superior - inferior) * 0.12
-    return inferior - margen, superior + margen
 
 
 # ---------------------------------------------------------------------------

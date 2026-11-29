@@ -6,6 +6,7 @@ import re
 from nucleo.numeros import (
     convertir_numero, limpiar_numero, asegurar_finito, escala_de, EPSILON,
 )
+from nucleo.dependencia import independencia_con_pasos
 from nucleo.matrices import rango_matriz_con_pasos
 
 MAX_COMPONENTES = 200
@@ -225,6 +226,11 @@ def vectores_linealmente_independientes_con_pasos(vectores):
             asegurar_finito(componente, f"Componente del vector {indice}")
             for componente in vector
         ])
+    # Con datos racionales: Gauss-Jordan exacto de [v₁ … vₖ | 0] y, si son dependientes, la relación.
+    exacto = independencia_con_pasos(vectores_validados)
+    if exacto is not None:
+        return exacto.independientes, list(exacto.pasos)
+    # Con irracionales (√2, π…): rango en decimales con tolerancia.
     matriz = [
         [vector[fila] for vector in vectores_validados]
         for fila in range(dimension)
@@ -234,7 +240,9 @@ def vectores_linealmente_independientes_con_pasos(vectores):
     pasos = [
         f"PASO 1. Colocar los {len(vectores)} vectores como columnas de una matriz."
     ]
-    pasos.extend(f"RANGO · {paso}" for paso in pasos_rango)
+    # Se continúa la numeración; la comparación con rango(Aᵀ) no la pide la independencia.
+    pasos.extend(re.sub(r"^PASO (\d+)\.", lambda m: f"PASO {int(m.group(1)) + 1}.", paso)
+                 for paso in pasos_rango if "rango(Aᵀ)" not in paso)
     pasos.append(
         "COMPROBACIÓN. El conjunto es linealmente independiente si rango(A) "
         f"es igual al número de vectores: {rango} {'=' if independientes else '≠'} "

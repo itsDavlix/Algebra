@@ -30,8 +30,9 @@ class PruebasCatalogo(unittest.TestCase):
         claves = [e.clave for e in TODOS]
         self.assertEqual(len(claves), len(set(claves)))
         documentos = {e.documento for e in TODOS if e.documento}
-        self.assertEqual(len(documentos), 49)                        # los 49 ejercicios del banco
-        for parte, cantidad in (("P1", 19), ("P2", 10), ("P3", 15), ("P4", 5)):
+        self.assertEqual(len(documentos), 64)                        # los 64 ejercicios del banco
+        self.assertEqual({e.numero for e in TODOS if e.numero}, set(range(1, 65)))
+        for parte, cantidad in (("P1", 19), ("P2", 10), ("P3", 15), ("P4", 5), ("P5", 5), ("P6", 5), ("P7", 5)):
             self.assertEqual(sum(1 for d in documentos if d.startswith(parte + "-")), cantidad)
         for ejercicio in TODOS:
             self.assertIn(ejercicio.dificultad, NIVELES)

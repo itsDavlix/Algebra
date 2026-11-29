@@ -4,32 +4,12 @@ import math
 import unittest
 
 from nucleo.biseccion import (
-    MAX_ITERACIONES, autoajustar_biseccion, formatear_resultado_biseccion,
+    MAX_ITERACIONES,
     preparar_funcion, resolver_biseccion,
 )
 
 
 class PruebasBiseccion(unittest.TestCase):
-    def test_autoajuste_propone_parametros_que_permiten_converger(self):
-        for ecuacion in ("x^2 = 2", "log(x)", "x - 10000"):
-            with self.subTest(ecuacion=ecuacion):
-                ajuste = autoajustar_biseccion(ecuacion)
-                self.assertLess(ajuste.a, ajuste.b)
-                self.assertTrue(ajuste.fa == 0 or ajuste.fb == 0
-                                or (ajuste.fa < 0) != (ajuste.fb < 0))
-                resultado = resolver_biseccion(
-                    ecuacion, ajuste.a, ajuste.b,
-                    ajuste.tolerancia, ajuste.max_iteraciones,
-                )
-                self.assertTrue(resultado.convergio)
-                self.assertLessEqual(resultado.error, ajuste.tolerancia)
-
-    def test_autoajuste_no_inventa_intervalo_sin_evidencia(self):
-        for ecuacion in ("x^2 + 1", "1/x", "sqrt(x) + 1"):
-            with self.subTest(ecuacion=ecuacion):
-                with self.assertRaisesRegex(ValueError, "No se encontró un intervalo"):
-                    autoajustar_biseccion(ecuacion)
-
     def test_raices_conocidas_y_cota_del_error(self):
         casos = (
             ("x^2 = 2", 1, 2, math.sqrt(2)),
@@ -127,16 +107,6 @@ class PruebasBiseccion(unittest.TestCase):
         self.assertFalse(resultado.convergio)
         self.assertIn("precisión numérica", resultado.motivo)
         self.assertGreater(resultado.error, resultado.tolerancia)
-
-    def test_formato_incluye_pasos_y_estado_real(self):
-        resultado = resolver_biseccion("x^2 - 2", 1, 2, 1e-20, 2)
-        salida = formatear_resultado_biseccion(resultado)
-        for texto in ("aproximación sin convergencia", "Comprobación: f(x)",
-                      "ITERACIÓN 1", "ITERACIÓN 2", "conservar", "continua", "1e-20"):
-            self.assertIn(texto, salida)
-        resultado = resolver_biseccion("x - 1e-12", 1e-12, 1)
-        self.assertIn("x ≈ 1e-12", formatear_resultado_biseccion(resultado))
-
 
 class PruebasExpresiones(unittest.TestCase):
     def test_operadores_funciones_y_constantes(self):

@@ -125,6 +125,75 @@ class PruebasInterfazBanco(unittest.TestCase):
         tabla = vista.tabla_iteraciones.tabla
         self.assertGreaterEqual(int(tabla.column("fx", "minwidth")), 120)    # «−2.4581966e−07» completo
 
+    def test_grafica_iterativa_se_expande_y_explica(self):
+        vista = self._vista(VistaSistemas)
+        from nucleo.ejercicios import TODOS
+        vista.cargar_ejercicio(next(e for e in TODOS if e.clave == "it_guia_gs"))
+        self._asentar()
+        ancho_normal = vista.plano.winfo_width()
+        vista.plano._alternar_expandido()                                   # botón ⤢
+        self._asentar()
+        self.assertFalse(vista._tarjeta_lateral.winfo_ismapped())
+        self.assertFalse(vista._zona_resultados.winfo_ismapped())
+        self.assertGreater(vista.plano.winfo_width(), ancho_normal * 1.5)
+        vista.plano._alternar_expandido()                                   # ⤡ restaura
+        self._asentar()
+        self.assertTrue(vista._tarjeta_lateral.winfo_ismapped())
+        # Componentes: la solución exacta (1, 2, −1, 1) aparece como meta punteada.
+        metas = [c for c in vista.plano.capas if c.tipo == "segmento" and c.discontinua]
+        self.assertEqual(sorted(round(c.p[1], 9) for c in metas), [-1, 1, 1, 2])
+        # Elegir la fila k = 3 la marca en la gráfica.
+        vista.tabla.seleccionar(3)
+        self._asentar()
+        self.assertTrue(any(c.tipo == "vertical" and c.p[0] == 3 for c in vista.plano.capas))
+        # Error log₁₀: recta ρᵏ de referencia.
+        vista._cambiar_grafica("Error log₁₀")
+        self.assertTrue(any(c.tipo == "texto" and c.texto.startswith("ρᵏ") for c in vista.plano.capas))
+        self.assertIn("ρᵏ", vista.ayuda_grafica.texto)
+
+    def test_vector_inicial_y_maximo_de_iteraciones(self):
+        vista = self._vista(VistaSistemas)
+        from nucleo.ejercicios import TODOS
+        vista.cargar_ejercicio(next(e for e in TODOS if e.clave == "it_guia_j"))
+        vista.variable_x0.set("1")                                          # un número para todas
+        vista.resolver()
+        self.assertEqual(list(vista.resultado.x0), [1.0, 1.0, 1.0, 1.0])
+        vista.establecer_texto("-4x + 3y - z + 2w = -12\n3x + 4y - 2z + 3w = 16\n"
+                               "-3x - y + 4z + 5w = -6\n-2x - 4y + 2z + 5w = -12")
+        vista.cambiar_metodo("Gauss-Seidel")
+        vista.campo_iteraciones.establecer("100")
+        vista._mostrar_analisis()
+        self.assertIn("sube «Máx. iter.»", vista.validacion.cget("text"))
+
+    def test_sugerencias_y_ayudas_son_capas_de_la_ventana(self):
+        """No son ventanas aparte: en pantalla completa de macOS aparecerían en otro escritorio."""
+        vista = self._vista(lambda padre: VistaRaiz(padre, ("Newton-Raphson", "Secante")))
+        campo = vista.campo_funcion
+        self.assertEqual(campo.ventana.winfo_class(), "Frame")
+        self.assertIs(campo.ventana.master, self.raiz)
+        campo.entrada.focus_force()
+        campo.establecer("")
+        campo.entrada.insert("end", "x^2 - si")
+        self._asentar()
+        campo._actualizar_sugerencias()
+        self._asentar()
+        if campo._sugerencias:                                   # sin foco real (CI) no hay lista
+            self.assertTrue(campo.ventana.winfo_ismapped())
+            dentro = 0 <= campo.ventana.winfo_x() and campo.ventana.winfo_x() + campo.ventana.winfo_width() \
+                <= self.raiz.winfo_width()
+            self.assertTrue(dentro)
+        campo._ocultar_sugerencias()
+        self.assertFalse(campo.ventana.winfo_ismapped())
+        sistemas = self._vista(VistaSistemas)
+        sistemas.ayuda_grafica._mostrar()
+        self._asentar()
+        capa = sistemas.ayuda_grafica.ventana
+        self.assertEqual(capa.winfo_class(), "Frame")
+        self.assertIs(capa.master, self.raiz)
+        self.assertTrue(capa.winfo_ismapped())
+        sistemas.ayuda_grafica._ocultar()
+        self.assertFalse([w for w in self.raiz.winfo_children() if w.winfo_class() == "Toplevel"])
+
     # ------------------------------------------------------------ menú
     def test_menu_agrupado_por_parte(self):
         menu = MenuEjercicios(self.raiz, ejercicios_de(("Gauss-Jordan", "Jacobi", "Gauss-Seidel")), print)
@@ -135,8 +204,8 @@ class PruebasInterfazBanco(unittest.TestCase):
         parte_i = self.raiz.nametowidget(menu.menu.entrycget(0, "menu"))
         items = [parte_i.entrycget(i, "label") for i in range(parte_i.index("end") + 1)
                  if parte_i.type(i) == "command"]
-        self.assertIn("   P1-E9 · 2w = 2 da w directo · Gauss-Jordan", items)     # repetido: se aclara el método
-        self.assertIn("   P1-E9 · Diagonal con ceros (reordenar) · Gauss-Seidel", items)
+        self.assertIn("   9 · 2w = 2 da w directo · Gauss-Jordan", items)     # repetido: se aclara el método
+        self.assertIn("   9 · Diagonal con ceros (reordenar) · Gauss-Seidel", items)
         un_grupo = MenuEjercicios(self.raiz, ejercicios_de(("Inversa", "Determinante")), print)
         self.addCleanup(un_grupo.destroy)
         self.assertEqual(un_grupo.menu.type(0), "command")                 # una sola Parte: lista directa

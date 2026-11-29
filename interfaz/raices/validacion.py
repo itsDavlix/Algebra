@@ -7,6 +7,7 @@ con nivel en «pendiente», «ok», «aviso» o «error». La vista solo la mues
 from interfaz.raices.configuracion import evaluar
 from nucleo.analisis import comprobar_continuidad
 from nucleo.biseccion import MAX_ITERACIONES, iteraciones_necesarias
+from nucleo.metodosabiertos import polo_entre
 
 
 def validar(metodo, funcion, textos, leer, derivada=None, segunda=None):
@@ -82,4 +83,8 @@ def _validar_secante(f, x0, x1):
         return "f no está definida en " + ("x₀." if f0 is None else "x₁."), "error"
     if f0 == f1:
         return "f(x₀) = f(x₁): la secante es horizontal. Elige otros valores.", "error"
+    polo = polo_entre(f, x0, x1)
+    if polo is not None:
+        return (f"Entre x₀ y x₁ hay una asíntota vertical en x ≈ {polo:.6g}: la secante uniría dos ramas "
+                "distintas de f. Elige x₀ y x₁ del mismo lado.".replace("-", "−"), "aviso")
     return f"✓ f(x₀) = {f0:.6g},  f(x₁) = {f1:.6g}. La secante corta el eje x.", "ok"

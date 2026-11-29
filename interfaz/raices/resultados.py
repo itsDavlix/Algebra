@@ -172,8 +172,16 @@ class ResultadosMixin:
             lineas[-1] += f"  (teóricas: {r.iteraciones_teoricas})"     # una línea menos en la tarjeta
         self.datos.configure(text="\n".join(lineas).replace("-", "−"))
         motivo = r.motivo
-        if getattr(r, "advertencia", ""):
-            motivo += "\n\n⚠ " + r.advertencia
+        # En la tarjeta, los avisos de polo van resumidos; el texto completo está en el procedimiento.
+        avisos = [a for a in getattr(r, "advertencia", "").split("\n\n") if a and "asíntota" not in a]
+        cruces = [p for p in getattr(r, "iteraciones", ()) if getattr(p, "polo", None) is not None]
+        if cruces:
+            avisos.append(f"Cruzó un polo en x ≈ {cruces[0].polo:.4g} (iteración {cruces[0].numero}); "
+                          "detalle en el procedimiento.".replace("-", "−"))
+        elif "asíntota" in getattr(r, "advertencia", ""):
+            avisos.append("x₀ y x₁ están a lados distintos de una asíntota; detalle en el procedimiento.")
+        if avisos:
+            motivo += "".join("\n\n⚠ " + a for a in avisos)
         self.motivo.configure(text="Motivo de parada: " + motivo)
         self.validacion.configure(text="Resuelto. Selecciona una iteración para verla en la gráfica.",
                                   foreground=PALETA["texto_suave"])
@@ -198,7 +206,13 @@ class ResultadosMixin:
         self.iteracion_elegida = indice
         self._mostrar_lineas(procedimientos.detalle(self.metodo, self.resultado, indice))
         self.plano.definir_capas(self._capas_resultado())
-        self.plano.seleccionar(f"i{indice}", centrar=True)
+        paso = self.resultado.iteraciones[indice]
+        if getattr(paso, "polo", None) is not None:
+            # Se encuadran los dos lados de la asíntota para ver el salto completo.
+            self._encuadrar([(paso.actual, paso.valor_actual), (paso.siguiente, 0.0), (paso.polo, 0.0)])
+            self.plano.seleccionar(f"i{indice}")
+        else:
+            self.plano.seleccionar(f"i{indice}", centrar=True)
 
     def _mostrar_lineas(self, lineas):
         self.panel_procedimiento.mostrar(lineas)

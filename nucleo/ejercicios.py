@@ -16,8 +16,12 @@ from fractions import Fraction as F
 
 NIVELES = ("Básico", "Intermedio", "Avanzado")
 PARTES = {"I": "Parte I · Sistemas lineales", "II": "Parte II · Determinante e inversa",
-          "III": "Parte III · Ecuaciones no lineales", "IV": "Parte IV · Fraccionarias y compuestas"}
-_ROMANOS = {"I": 1, "II": 2, "III": 3, "IV": 4}
+          "III": "Parte III · Ecuaciones no lineales", "IV": "Parte IV · Fraccionarias y compuestas",
+          "V": "Parte V · Sistemas no cuadrados", "VI": "Parte VI · Operaciones con matrices",
+          "VII": "Parte VII · Independencia lineal"}
+_ROMANOS = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7}
+# El banco numera los ejercicios de forma continua (1–64): cuántos hay antes de cada parte.
+_DESPLAZAMIENTO = {1: 0, 2: 19, 3: 29, 4: 44, 5: 49, 6: 54, 7: 59}
 
 
 @dataclass(frozen=True)
@@ -34,13 +38,19 @@ class Ejercicio:
 
     @property
     def _referencia(self):
-        return re.search(r"Parte (IV|I{1,3}), ejercicio (\d+)", self.fuente)
+        return re.search(r"Parte (VII|VI|IV|V|I{1,3}), ejercicio (\d+)", self.fuente)
 
     @property
     def documento(self):
-        """Identificador en el banco: «P1-E9»; vacío si el ejercicio viene de la clase."""
+        """Identificador en el banco: «P1-E9» (parte y ejercicio); vacío si viene de la clase."""
         ref = self._referencia
         return f"P{_ROMANOS[ref.group(1)]}-E{ref.group(2)}" if ref else ""
+
+    @property
+    def numero(self):
+        """Número del ejercicio en el banco (1–64), como aparece en el documento."""
+        ref = self._referencia
+        return _DESPLAZAMIENTO[_ROMANOS[ref.group(1)]] + int(ref.group(2)) if ref else None
 
     @property
     def parte(self):
@@ -146,7 +156,7 @@ RAICES = (
               {"funcion": "e^(x/2) + sen(2x) = 3", "a": "2", "b": "3"},
               "Método sugerido: bisección o falsa posición.",
               "Única raíz real: f(2) ≈ −1.04 y f(3) ≈ 1.20. Falsa posición cumple la tolerancia en x y en |f| "
-              "en 9 iteraciones; bisección necesita 20 y deja |f| ≈ 2·10⁻⁶ porque f es empinada (f′ ≈ 4.5).",
+              "en 9 iteraciones; bisección necesita 20 y deja |f| ≈ 2·10⁻⁶ porque f es empinada (f′ ≈ 3.09 en la raíz).",
               f"{BANCO}, Parte III, ejercicio 14", {"raiz": 2.6730623}),
     Ejercicio("nl15", "ln(x + 3) + cos(x) = x/2", "Avanzado", "Secante",
               {"funcion": "ln(x + 3) + cos(x) = x/2", "x0": "2", "x1": "3"},
@@ -276,31 +286,67 @@ SISTEMAS = (
                                "intercambiar filas (pivoteo)."),
     _gauss_jordan(4, "Intermedio", "Un cero en la matriz; requiere eliminar en las cuatro columnas."),
     _gauss_jordan(2, "Intermedio", "Un cero y coeficientes pequeños; buena práctica de eliminación completa."),
-    _gauss_jordan(6, "Intermedio", "a₄₄ = 0: el pivoteo parcial es necesario para no dividir entre cero."),
+    _gauss_jordan(6, "Intermedio", "a₄₄ = 0: hay que intercambiar filas para no dividir entre cero."),
     _gauss_jordan(1, "Avanzado", "Matriz densa sin ceros; det(A) = 649 y fracciones intermedias."),
     _gauss_jordan(3, "Avanzado", "Matriz densa; los pivotes cambian de fila varias veces."),
     _gauss_jordan(5, "Avanzado", "Matriz densa con solución que incluye x = 0."),
     _gauss_jordan(7, "Avanzado", "Matriz densa; dos componentes de la solución valen 0."),
     _gauss_jordan(10, "Avanzado", "Matriz densa con det(A) = −284."),
-    _gauss_jordan(11, "Avanzado", "5×5 con los cinco aᵢᵢ = 0: Gauss-Jordan necesita 4 intercambios de fila. "
+    _gauss_jordan(11, "Avanzado", "5×5 con los cinco aᵢᵢ = 0: Gauss-Jordan necesita intercambios de fila (2 con pivote a mano, 4 con pivoteo parcial). "
                                   "Jacobi diverge (ρ ≈ 1.15 aun reordenando); Gauss-Seidel solo reordenando."),
     _gauss_jordan(12, "Avanzado", "El banco pide operar con fracciones o ≥ 8 cifras: con fracciones exactas el "
                                   "residuo es 0 y la solución es exacta (denominadores grandes, p. ej. 104610).",
                   exacto=True),
-    _gauss_jordan(13, "Avanzado", "Matriz tipo Hilbert, mal condicionada (cond ≈ 5.8·10⁴): en decimales se "
+    _gauss_jordan(13, "Avanzado", "Matriz tipo Hilbert, mal condicionada (cond∞ ≈ 5.8·10⁴): en decimales se "
                                   "pierden cifras; con fracciones sale exacta (1, −2, 3, −1).", exacto=True),
     _gauss_jordan(14, "Intermedio", "det(A) = 0 y rango(A) = rango([A|B]) = 3 < 4: no hay solución única, "
                                     "hay infinitas (una incógnita libre). Gauss-Jordan lo clasifica.",
                   exacto=True),
     _gauss_jordan(15, "Intermedio", "Coeficientes 1/2: con fracciones exactas la solución tiene denominador 64.",
                   exacto=True),
-    _gauss_jordan(16, "Intermedio", "Decimales: se conservan ≥ 8 cifras; a₃₄ = 0 en la última fila."),
-    _gauss_jordan(17, "Intermedio", "Fracciones propias e impropias: Gauss-Jordan exacto sin intercambios. "
+    _gauss_jordan(16, "Intermedio", "Decimales: se conservan ≥ 8 cifras; a₄₃ = 0 (la última ecuación no tiene x₃)."),
+    _gauss_jordan(17, "Intermedio", "Fracciones propias e impropias: Gauss-Jordan exacto (un intercambio para usar el pivote 1). "
                                     "También convergen Jacobi y Gauss-Seidel (ρ < 1) aunque no sea dominante.",
                   exacto=True),
     _gauss_jordan(18, "Intermedio", "a₁₁ = 0: hace falta intercambiar filas; decimales con dos cifras."),
     _gauss_jordan(19, "Avanzado", "Coeficientes racionales variados (1/3, 3/5, 2/3): solución exacta con "
                                   "denominador 4789.", exacto=True),
+    # Parte V: más o menos ecuaciones que incógnitas; se escriben tal como vienen (con «X1» de Word).
+    Ejercicio("nc50", "3 ec. × 4 incógnitas: variables libres", "Intermedio", "Gauss-Jordan",
+              {"sistema": "2x1 + x₂ − x₃ + 3x₄ = 8\nX1 − 2x₂ + 2x₃ + x₄ = −1\n3x1 + x₂ + x₃ − 2x₄ = 5",
+               "exacto": True},
+              "Identifique las variables libres, si existen, y exprese la solución paramétrica.",
+              "rango(A) = rango([A|B]) = 3 < 4 incógnitas: compatible indeterminado con 1 variable libre (x₄). "
+              "Solución general: x₁ = 3 − (7/5)t, x₂ = −1 + 3t, x₃ = −3 + (16/5)t, x₄ = t.",
+              f"{BANCO}, Parte V, ejercicio 1", {"tipo": "infinitas", "libres": 1}),
+    Ejercicio("nc51", "5 ec. × 4 incógnitas: ¿compatibles?", "Avanzado", "Gauss-Jordan",
+              {"sistema": "X1 + x₂ + x₃ + x₄ = 10\n2x1 − x₂ + x₃ + 2x₄ = 7\nX1 + 2x₂ − x₃ + x₄ = 4\n"
+                          "3x1 + x₂ + 2x₃ + 3x₄ = 17\n2x1 + 3x₂ + x₃ + 3x₄ = 14", "exacto": True},
+              "Determine si las cinco condiciones pueden satisfacerse simultáneamente; si no, la contradicción.",
+              "rango(A) = 4 < rango([A|B]) = 5: incompatible. Al eliminar, una ecuación se reduce a 0 = c ≠ 0, "
+              "que es la contradicción que pide el ejercicio.",
+              f"{BANCO}, Parte V, ejercicio 2", {"tipo": "incompatible"}),
+    Ejercicio("nc52", "4 ec. × 5 incógnitas: solución general", "Intermedio", "Gauss-Jordan",
+              {"sistema": "X1 + 2x₂ − x₃ + x₄ + x₅ = 6\n2x1 − x₂ + x₃ + 3x₄ − x₅ = 2\n"
+                          "3x1 + x₂ + 2x₃ − x₄ + 2x₅ = 9\nX1 + 3x₂ + x₃ + 2x₄ + x₅ = 8", "exacto": True},
+              "Encuentre la solución general si el sistema es compatible.",
+              "rango(A) = rango([A|B]) = 4 < 5: una variable libre (x₅); la solución general tiene "
+              "denominador 77 (por eso conviene operar con fracciones).",
+              f"{BANCO}, Parte V, ejercicio 3", {"tipo": "infinitas", "libres": 1}),
+    Ejercicio("nc53", "6 ec. × 4 incógnitas: sobredeterminado", "Avanzado", "Gauss-Jordan",
+              {"sistema": "X1 + x₂ + x₃ + x₄ = 12\n2x1 − x₂ + x₃ + x₄ = 8\nX1 + 2x₂ − x₃ + x₄ = 5\n"
+                          "3x1 + x₂ + 2x₃ + 2x₄ = 21\n2x₁ + x₂ + x₃ + 3x₄ = 18\nX1 − x₂ + x₃ − x₄ = 1",
+               "exacto": True},
+              "Resuelva el sistema.",
+              "Seis condiciones para cuatro incógnitas: rango(A) = 4 < rango([A|B]) = 5, así que no hay "
+              "solución; Gauss-Jordan muestra qué ecuación se reduce a 0 = c.",
+              f"{BANCO}, Parte V, ejercicio 4", {"tipo": "incompatible"}),
+    Ejercicio("nc54", "3 ec. × 5 incógnitas: dos libres", "Básico", "Gauss-Jordan",
+              {"sistema": "X1 + x₂ + x₃ + x₄ + x₅ = 20\n2x1 − x₂ + 3x₃ + x₄ − 2x₅ = 4\n"
+                          "X1 + 3x₂ − x₃ + 2x₄ + x₅ = 11", "exacto": True},
+              "Determine el número de variables libres y escriba la solución en forma paramétrica.",
+              "rango(A) = rango([A|B]) = 3 y hay 5 incógnitas: 5 − 3 = 2 variables libres (x₄ y x₅).",
+              f"{BANCO}, Parte V, ejercicio 5", {"tipo": "infinitas", "libres": 2}),
     Ejercicio("it_guia_j", "Ejemplo guía (dominante)", "Básico", "Jacobi", {"sistema": GUIA, "x0": "0, 0, 0, 0"},
               "Aplique Jacobi desde X⁽⁰⁾ = (0, 0, 0, 0).",
               "Estrictamente diagonalmente dominante por filas: convergencia garantizada. Es el ejemplo "
@@ -380,18 +426,81 @@ def _matriz(numero, dificultad, motivo):
 
 MATRICES = (
     _matriz(2, "Básico", "Cuatro ceros (fila 3 casi triangular): det(A) = −54 y A⁻¹ con fracciones simples."),
-    _matriz(9, "Básico", "Dos ceros; det(A) = 55 y A⁻¹ con denominadores 5 y 11."),
+    _matriz(9, "Básico", "Dos ceros; det(A) = 55 y A⁻¹ con denominadores 5, 11 y 55."),
     _matriz(3, "Intermedio", "Dos ceros; det(A) = 348, inversa con denominador 29 tras simplificar."),
-    _matriz(4, "Intermedio", "Dos ceros; det(A) = −99, inversa con denominadores 33 y 11."),
+    _matriz(4, "Intermedio", "Dos ceros; det(A) = −99, inversa con denominadores 33, 11 y 3."),
     _matriz(5, "Intermedio", "Dos ceros en la primera columna; det(A) = 342."),
     _matriz(7, "Intermedio", "Dos ceros; det(A) = 728 y denominadores grandes (364)."),
     _matriz(8, "Avanzado", "Densa; det(A) = 75 pero la inversa tiene entradas grandes (p. ej. −34/15)."),
     _matriz(1, "Avanzado", "Densa; det(A) = −146 con denominadores 73 y 146."),
     _matriz(10, "Avanzado", "Densa salvo un cero; det(A) = −654."),
-    _matriz(6, "Avanzado", "Densa sin ceros; det(A) = 844, denominador 844 en toda la inversa."),
+    _matriz(6, "Avanzado", "Densa sin ceros; det(A) = 844, las entradas impares de adj(A) conservan el denominador 844 y las demás simplifican a 211."),
 )
 
-TODOS = RAICES + SISTEMAS + MATRICES
+# ------------------------------------------------------------------ operaciones con matrices (Parte VI)
+def _operacion(numero, titulo, dificultad, matrices, expresiones, motivo, esperado):
+    return Ejercicio(f"op{54 + numero}", titulo, dificultad, "Expresión", {**matrices, "expresiones": expresiones},
+                     f"Calcule {expresiones.replace(', ', ' y ', 1) if expresiones.count(',') == 1 else expresiones}.",
+                     motivo, f"{BANCO}, Parte VI, ejercicio {numero}", {"resultados": esperado})
+
+
+OPERACIONES_MATRICES = (
+    _operacion(1, "2×3: A + B y A − B", "Básico",
+               {"A": "[[1, −2, 3], [0, 4, 5]]", "B": "[[3, 1, −1], [2, −2, 4]]"}, "A + B, A − B",
+               "Mismo orden (2×3): se suma o resta entrada por entrada.",
+               [[[4, -1, 2], [2, 2, 9]], [[-2, -3, 4], [-2, 6, 1]]]),
+    _operacion(2, "3×2: A + B, A − C y A + B + C", "Básico",
+               {"A": "[[2, 0], [−1, 3], [4, 2]]", "B": "[[−3, 5], [2, 1], [0, −4]]", "C": "[[1, 2], [0, −2], [3, 1]]"},
+               "A + B, A − C, A + B + C",
+               "Tres matrices 3×2: en A + B + C cada cᵢⱼ suma tres entradas (la suma es asociativa y conmutativa).",
+               [[[-1, 5], [1, 4], [4, -2]], [[1, -2], [-1, 5], [1, 1]], [[0, 7], [1, 2], [7, -1]]]),
+    _operacion(3, "2×4: 2A + B y A − 3B", "Intermedio",
+               {"A": "[[1, 0, −2, 3], [4, −1, 2, 0]]", "B": "[[−2, 3, 1, 2], [0, 5, −3, 4]]"}, "2A + B, A − 3B",
+               "Combinaciones lineales: primero el producto por escalar (2A, 3B) y luego la suma o resta.",
+               [[[0, 3, -3, 8], [8, 3, 1, 4]], [[7, -9, -5, -3], [4, -16, 11, -12]]]),
+    _operacion(4, "4×2: A + B y 2A − B", "Intermedio",
+               {"A": "[[1, 2], [0, −1], [3, 4], [−2, 5]]", "B": "[[2, −3], [4, 1], [−1, 0], [3, 2]]"}, "A + B, 2A − B",
+               "Orden 4×2: ocho entradas por resultado; 2A se calcula antes de restar B.",
+               [[[3, -1], [4, 0], [2, 4], [1, 7]], [[0, 7], [-4, -3], [7, 8], [-7, 8]]]),
+    _operacion(5, "3×4: A + B, B − C y A + B + C", "Avanzado",
+               {"A": "[[1, 2, 0, −1], [3, −2, 4, 1], [0, 5, −3, 2]]", "B": "[[−1, 0, 2, 3], [2, 1, −1, 0], [4, −2, 1, −3]]",
+                "C": "[[2, 1, −2, 0], [−1, 3, 0, 2], [1, 0, 4, −1]]"},
+               "A + B, B − C, A + B + C",
+               "Tres matrices 3×4 (doce entradas): conviene revisar los signos en B − C.",
+               [[[0, 2, 2, 2], [5, -1, 3, 1], [4, 3, -2, -1]], [[-3, -1, 4, 3], [3, -2, -1, -2], [3, -2, -3, -2]],
+                [[2, 3, 0, 2], [4, 2, 3, 3], [5, 3, 2, -2]]]),
+)
+
+
+# ------------------------------------------------------------------ independencia lineal (Parte VII)
+def _independencia(numero, titulo, dificultad, conjunto, motivo, alfa):
+    return Ejercicio(f"li{59 + numero}", titulo, dificultad, "Independencia", {"conjunto": conjunto},
+                     "Determine si el conjunto es linealmente independiente; si es dependiente, dé una relación.",
+                     motivo, f"{BANCO}, Parte VII, ejercicio {numero}", {"independiente": False, "alfa": alfa})
+
+
+INDEPENDENCIA = (
+    _independencia(1, "3 vectores en R³", "Básico", "v₁ = (1, 2, 0),  v₂ = (0, 1, 3),  v₃ = (2, 5, 3)",
+                   "rango = 2 < 3 vectores: dependientes. Relación: 2v₁ + v₂ − v₃ = 0, es decir v₃ = 2v₁ + v₂.",
+                   [2, 1, -1]),
+    _independencia(2, "4 vectores en R³", "Básico",
+                   "v₁ = (1, 0, 2),  v₂ = (0, 1, −1),\nv₃ = (2, 1, 3),  v₄ = (1, −1, 0)",
+                   "Cuatro vectores en R³ siempre son dependientes (a lo sumo 3 pivotes); rango = 3.",
+                   [2, 1, -1, 0]),
+    _independencia(3, "3 vectores en R⁴", "Intermedio",
+                   "v₁ = (1, 0, 2, −1),  v₂ = (0, 1, 1, 2),\nv₃ = (2, 1, 5, 0)",
+                   "rango = 2 < 3: existe la combinación no trivial 2v₁ + v₂ − v₃ = 0.", [2, 1, -1]),
+    _independencia(4, "4 vectores en R⁴", "Intermedio",
+                   "v₁ = (1, 2, 0, 1),  v₂ = (0, 1, 1, −1),\nv₃ = (2, 0, 1, 3),  v₄ = (1, 3, 1, 0)",
+                   "rango = 3 < 4: dependientes; v₄ = v₁ + v₂ (v₃ no participa en la relación).", [1, 1, 0, -1]),
+    _independencia(5, "5 vectores en R⁴", "Avanzado",
+                   "v₁ = (1, 0, 1, 2),  v₂ = (0, 1, −1, 1),\nv₃ = (2, 1, 0, 3),  v₄ = (1, −1, 2, 0),\n"
+                   "v₅ = (3, 0, 1, 4)",
+                   "Cinco vectores en R⁴: rango = 4 < 5, una relación con todos los vectores: "
+                   "v₁ − 4v₂ + 2v₃ − 2v₄ − v₅ = 0.", [1, -4, 2, -2, -1]),
+)
+
+TODOS = RAICES + SISTEMAS + MATRICES + OPERACIONES_MATRICES + INDEPENDENCIA
 
 
 def ejercicios_de(metodos):

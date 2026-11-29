@@ -1,6 +1,11 @@
 # Iterum · Álgebra lineal y métodos numéricos
 
-Ejecuta `python main.py` con Python 3 y Tkinter. **No usa bibliotecas externas**: todo el cálculo, el análisis de funciones y el motor de gráficas están programados con la biblioteca estándar.
+Ejecuta `python main.py` (en macOS, `python3 main.py`). **No usa bibliotecas externas**: todo el cálculo, el análisis de funciones y el motor de gráficas están programados con la biblioteca estándar.
+
+**Requisitos:** Python **3.10 o superior** descargado de [python.org](https://www.python.org/downloads/), que ya incluye Tkinter con **Tk 8.6**.
+- **Windows:** el instalador de python.org trae Tkinter; marca «Add python.exe to PATH» al instalar.
+- **macOS:** no uses el Python que viene con el sistema (`/usr/bin/python3`, versión 3.9 con Tk 8.5): con él la interfaz puede quedarse congelada. Instala el de python.org y ejecuta Iterum con ese `python3`.
+- Para comprobar la versión de Tk: `python3 -c "import tkinter; print(tkinter.TkVersion)"` debe mostrar 8.6 o más.
 
 Pruebas: `python -m unittest discover -s tests -v`.
 
@@ -15,6 +20,8 @@ Pruebas: `python -m unittest discover -s tests -v`.
 - **Dominio antes de iterar**: Bisección y Falsa posición rechazan un intervalo con un polo, un punto fuera del dominio o un hueco, y explican cuál («x = 1 está fuera del dominio… Bolzano no aplica»).
 - **Fracciones exactas**: en Gauss-Jordan, el selector «0.25 | 1/4» de la tarjeta de resultado cambia entre decimales y fracciones exactas (hasta 10 incógnitas con datos racionales): pasos en fracciones, solución p/q ≈ decimal y residuo 0.
 - **Ejercicios por Parte del banco**: el menú «Ejercicios ▾» agrupa por Parte I–IV (y la clase de Jacobi/Gauss-Seidel) y, dentro, por dificultad; cada ejercicio muestra su número (P1-E9).
+- **Gráfica de Jacobi y Gauss-Seidel**: ⤢ la amplía a toda la vista. «Componentes» muestra la solución exacta como meta punteada; «Error log₁₀» añade la recta ρᵏ que predice el radio espectral; la fila elegida en la tabla se marca como k = n. «ⓘ Cómo leerla» explica cada modo.
+- **Vector inicial x⁽⁰⁾**: vacío = ceros, un número vale para todas las incógnitas (1 → (1, 1, …, 1)) o uno por incógnita; la ayuda ⓘ trae ejemplos. Si las iteraciones estimadas superan «Máx. iter.», se avisa antes de resolver.
 - **Plano para álgebra lineal**: en Sistemas lineales, el modo **Plano** dibuja las dos rectas de un sistema 2×2, su intersección y, con Jacobi o Gauss-Seidel, el camino de las aproximaciones. En Vectores (R²), **◇ Ver en el plano** muestra suma (paralelogramo), resta, escalar, norma y el ángulo del producto punto, con la misma escala en ambos ejes.
 - **Números romanos** se calcula al escribir, con el equivalente decimal de cada número y avisos en línea (sin ventanas emergentes).
 - Menú lateral por categorías: Inicio · Álgebra lineal (Vectores, Matrices, Sistemas lineales) · Raíces de ecuaciones (Bisección / Regula Falsi y Newton-Raphson / Secante) · Otros (Números romanos). Cada vista se crea la primera vez que se abre.

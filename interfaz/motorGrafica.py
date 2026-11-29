@@ -83,6 +83,7 @@ class PlanoCartesiano(tk.Canvas):
         self.al_expandir = al_expandir
         self.al_clic = al_clic  # clic sin arrastre en una zona vacía: recibe (x, y) del plano
         self.vista = (-10.0, 10.0, -6.0, 6.0)
+        self.nombres_ejes = ("x", "y")      # p. ej. ("k", "xᵢ") en las gráficas de convergencia
         self.vista_estandar = self.vista
         self.funcion = None
         self.curvas_extra = []
@@ -281,10 +282,10 @@ class PlanoCartesiano(tk.Canvas):
         if eje_x_visible:
             self.create_line(0, oy, ancho - 2, oy, fill=color, width=1.2, arrow="last",
                              arrowshape=(9, 10, 4))
-            self._texto_con_fondo(ancho - 8, oy + 8, "x", color, "ne", cursiva=True)
+            self._texto_con_fondo(ancho - 8, oy + 8, self.nombres_ejes[0], color, "ne", cursiva=True)
         if eje_y_visible:
             self.create_line(ox, alto, ox, 2, fill=color, width=1.2, arrow="last", arrowshape=(9, 10, 4))
-            self._texto_con_fondo(ox + 9, 6, "y", color, "nw", cursiva=True)
+            self._texto_con_fondo(ox + 9, 6, self.nombres_ejes[1], color, "nw", cursiva=True)
         paso_x, paso_y = self._pasos()
         # Las cifras se pegan al borde cuando el eje sale de la vista.
         fila = min(max(oy + 5, 4), alto - 18)

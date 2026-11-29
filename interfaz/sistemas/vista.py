@@ -5,6 +5,7 @@ Flujo, como en la clase: ① escribir el sistema (se muestra su forma matricial)
 resolver → resultado verificado, tabla paginada y paso a paso.
 """
 
+import re
 import tkinter as tk
 from tkinter import ttk
 
@@ -35,14 +36,33 @@ FORMULAS = {
     **ps.FORMULAS_ITERATIVAS,
 }
 DESCRIPCIONES = {
-    "Gauss-Jordan": "Método directo: elimina por columnas con pivoteo parcial hasta leer X; da la solución exacta "
-                    "salvo redondeo.",
+    "Gauss-Jordan": "Método directo: elimina por columnas hasta leer X. En 0.25 usa pivoteo parcial (mayor |aᵢⱼ|); "
+                    "en 1/4 elige el pivote como a mano (un ±1 si lo hay) y la solución es exacta.",
     "Jacobi": "Método iterativo: despeja cada incógnita y la actualiza solo con los valores de la iteración anterior.",
     "Gauss-Seidel": "Método iterativo: como Jacobi, pero usa de inmediato los valores recién calculados.",
 }
 COLORES_NIVEL = {"pendiente": "texto_suave", "ok": "exito", "aviso": "aviso", "error": "error"}
 COLOR_VEREDICTO = {FUNCIONA: "exito", REORDENAR: "aviso", NO_FUNCIONA: "error"}
 FILAS_VISTA_PREVIA = 8
+AYUDA_GRAFICA = {
+    "Componentes": "Cada curva es una incógnita xᵢ⁽ᵏ⁾ en la iteración k.\n"
+                   "Las líneas punteadas son la solución exacta (Gauss-Jordan): si el método\n"
+                   "converge, cada curva se acerca a su línea. Al elegir una fila de la tabla,\n"
+                   "una línea vertical marca esa iteración.",
+    "Error log₁₀": "Cambio entre iteraciones ‖x⁽ᵏ⁾ − x⁽ᵏ⁻¹⁾‖∞ en escala log₁₀:\n"
+                   "bajar una unidad = una cifra correcta más.\n"
+                   "La recta punteada ρᵏ es la velocidad que predice el radio espectral;\n"
+                   "el método se detiene al cruzar la línea roja log₁₀ ε.",
+    "Plano": "Solo con 2 ecuaciones: cada ecuación es una recta y la solución es su\n"
+             "intersección. Los puntos amarillos son las aproximaciones x⁽ᵏ⁾;\n"
+             "al elegir una fila de la tabla se resalta ese punto.",
+}
+AYUDA_X0 = ("Vector inicial x⁽⁰⁾: valores de las incógnitas en k = 0 (primera fila de la tabla).\n"
+            "• Vacío = todos en 0: (0, 0, …, 0).\n"
+            "• Uno por incógnita, en el orden del sistema: 1, 0, −1, 2\n"
+            "• Un solo número para todas: 1 → (1, 1, …, 1)\n"
+            "Un x⁽⁰⁾ cercano a la solución ahorra iteraciones; que el método\n"
+            "converja o no depende de ρ(T), no de x⁽⁰⁾.")
 ETIQUETA_NUMEROS = {"Decimales": "0.25", "Fracciones": "1/4"}
 MODO_POR_ETIQUETA = {etiqueta: modo for modo, etiqueta in ETIQUETA_NUMEROS.items()}
 
@@ -111,6 +131,7 @@ class VistaSistemas(ttk.Frame):
         cuerpo.columnconfigure(2, minsize=330)
 
         entrada = tarjeta(cuerpo, padding=(14, 10), row=0, column=0, sticky="nsew", padx=(0, 12))
+        self._tarjeta_entrada = entrada
         entrada.columnconfigure(0, weight=1)
         entrada.rowconfigure(1, weight=1)
         ttk.Label(entrada, text="① SISTEMA · una ecuación por línea", style="Panel.Seccion.TLabel").grid(
@@ -145,16 +166,24 @@ class VistaSistemas(ttk.Frame):
                   wraplength=320).grid(row=4, column=0, sticky="w", pady=(4, 0))
 
         grafica = tarjeta(cuerpo, padding=(14, 10), row=0, column=1, sticky="nsew", padx=(0, 12))
+        self._tarjeta_grafica = grafica
         grafica.columnconfigure(0, weight=1)
         grafica.rowconfigure(1, weight=1)
         cabecera = ttk.Frame(grafica, style="Panel.TFrame")
         cabecera.grid(row=0, column=0, sticky="ew", pady=(0, 6))
         cabecera.columnconfigure(0, weight=1)
-        ttk.Label(cabecera, text="GRÁFICA", style="Panel.Seccion.TLabel").grid(row=0, column=0, sticky="w")
+        titulo_grafica = ttk.Frame(cabecera, style="Panel.TFrame")
+        titulo_grafica.grid(row=0, column=0, sticky="w")
+        ttk.Label(titulo_grafica, text="GRÁFICA", style="Panel.Seccion.TLabel").pack(side="left")
+        # «ⓘ» explica cómo leer el modo elegido al pasar el cursor, sin ocupar espacio en el plano.
+        self.ayuda_grafica_etiqueta = ttk.Label(titulo_grafica, text="ⓘ Cómo leerla", style="Panel.Tenue.TLabel",
+                                                cursor="question_arrow")
+        self.ayuda_grafica_etiqueta.pack(side="left", padx=(10, 0))
+        self.ayuda_grafica = AyudaEmergente(self.ayuda_grafica_etiqueta, AYUDA_GRAFICA[self.modo_grafica])
         self.selector_grafica = SelectorSegmentado(cabecera, ("Componentes", "Error log₁₀", "Plano"), self._cambiar_grafica)
         self.selector_grafica.grid(row=0, column=1)
         self.selector_grafica.marcar(self.modo_grafica)
-        self.plano = PlanoCartesiano(grafica, height=160)
+        self.plano = PlanoCartesiano(grafica, height=160, al_expandir=self._expandir_grafica)
         self.plano.grid(row=1, column=0, sticky="nsew")
         self.plano.bind("<Configure>", lambda _e: self._reencuadrar_plano(), add="+")
         # La nota va sobre el plano (place), no en la cuadrícula: así no altera el tamaño de la tarjeta.
@@ -166,21 +195,25 @@ class VistaSistemas(ttk.Frame):
         self.aviso_grafica.place(in_=self.plano, relx=0.5, rely=0.5, anchor="center")
 
         lateral = tarjeta(cuerpo, padding=(14, 10), row=0, column=2, sticky="nsew")
+        self._tarjeta_lateral = lateral
         lateral.columnconfigure((0, 1, 2), weight=1, uniform="p")
         ttk.Label(lateral, text="② PARÁMETROS Y ANÁLISIS", style="Panel.Seccion.TLabel").grid(
             row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
         marco_x0 = ttk.Frame(lateral, style="Panel.TFrame")
         marco_x0.grid(row=1, column=0, sticky="new", padx=(0, 6))
-        ttk.Label(marco_x0, text="x⁽⁰⁾", style="Panel.Formula.TLabel").pack(anchor="w")
+        etiqueta_x0 = ttk.Label(marco_x0, text="x⁽⁰⁾ ⓘ", style="Panel.Formula.TLabel", cursor="question_arrow")
+        etiqueta_x0.pack(anchor="w")
         self.variable_x0 = tk.StringVar()
         self.entrada_x0 = ttk.Entry(marco_x0, textvariable=self.variable_x0, width=1, font=fuente(11, mono=True))
         self.entrada_x0.pack(fill="x", pady=(3, 0))
+        AyudaEmergente(etiqueta_x0, AYUDA_X0)
+        AyudaEmergente(self.entrada_x0, AYUDA_X0)
         self.variable_x0.trace_add("write", lambda *_: self._descartar())
         self.campo_tolerancia = CampoValor(lateral, "Tolerancia", "La tolerancia", al_cambiar=self._descartar,
                                            al_enter=self.resolver)
         self.campo_tolerancia.grid(row=1, column=1, sticky="new", padx=(0, 6))
         self.campo_iteraciones = CampoValor(lateral, "Máx. iter.", "El máximo de iteraciones",
-                                            al_cambiar=self._descartar, al_enter=self.resolver)
+                                            al_cambiar=self._al_cambiar_maximo, al_enter=self.resolver)
         self.campo_iteraciones.grid(row=1, column=2, sticky="new")
         self.campo_tolerancia.establecer("1e-6")
         self.campo_iteraciones.establecer("100")
@@ -289,6 +322,7 @@ class VistaSistemas(ttk.Frame):
     def _construir_resultados(self):
         zona = ttk.Frame(self, padding=(0, 10, 0, 0))
         zona.grid(row=2, column=0, sticky="nsew")
+        self._zona_resultados = zona
         zona.rowconfigure(0, weight=1)
         zona.columnconfigure(0, minsize=250)
         zona.columnconfigure(1, weight=3)
@@ -516,15 +550,39 @@ class VistaSistemas(ttk.Frame):
             return self._validar("Hay ceros en la diagonal: no se puede despejar. Pulsa «Reordenar filas».", "error")
         rho = radio_espectral(matriz_iteracion(A, self.metodo))
         self.analisis.configure(text="\n".join(lineas))
+        faltan = self._aviso_iteraciones()
         if dominante:
-            return self._validar("✓ Estrictamente dominante: la convergencia está garantizada.", "ok")
+            return self._validar("✓ Estrictamente dominante: la convergencia está garantizada." + faltan,
+                                 "aviso" if faltan else "ok")
         if rho < 1:
             return self._validar("No es dominante, pero ρ(T) < 1: converge (la dominancia es suficiente, "
-                                 "no necesaria).", "ok")
+                                 "no necesaria)." + faltan, "aviso" if faltan else "ok")
         mejora = reordenar_para_dominancia(A, self.b, self.metodo)
         consejo = (f" Reordenando se obtiene ρ ≈ {mejora[3]:.3f}: pulsa «Reordenar filas»." if mejora and mejora[3] < 1
                    else " Ningún orden de ecuaciones lo arregla: usa Gauss-Jordan.")
         return self._validar(f"ρ(T) ≥ 1: {self.metodo} no converge con este orden.{consejo}", "aviso")
+
+    def _al_cambiar_maximo(self, *_):
+        self._descartar()
+        if self.A is not None and self.metodo in ITERATIVOS and hasattr(self, "veredictos"):
+            self._mostrar_analisis()
+
+    def _estimacion_iteraciones(self):
+        veredicto = next((v for v in self.veredictos if v.metodo == self.metodo), None)
+        return veredicto.iteraciones if veredicto is not None and veredicto.estado == FUNCIONA else None
+
+    def _aviso_iteraciones(self):
+        """Texto extra si las iteraciones estimadas (k ≈ log ε / log ρ) superan el máximo elegido."""
+        estimadas = self._estimacion_iteraciones()
+        try:
+            maximo = int(self.campo_iteraciones.obtener())
+        except (ValueError, TypeError):
+            return ""
+        if estimadas is None or estimadas <= maximo:
+            return ""
+        sugerido = int(estimadas * 1.2) + 10
+        return (f"\nSe estiman ≈ {estimadas} iteraciones y el máximo es {maximo}: sube «Máx. iter.» a "
+                f"{sugerido} o más (ρ cercano a 1 converge lento).")
 
     def _validar(self, mensaje, nivel):
         self.validacion.configure(text=mensaje, foreground=PALETA[COLORES_NIVEL[nivel]])
@@ -609,6 +667,7 @@ class VistaSistemas(ttk.Frame):
 
     def _mostrar_resultado(self):
         r = self.resultado
+        self._k_elegido = None
         directo = self.metodo == "Gauss-Jordan"
         if directo:
             textos = {"unica": "✓ Solución única", "infinitas": "⚠ Infinitas soluciones", "incompatible": "✗ Incompatible"}
@@ -616,7 +675,9 @@ class VistaSistemas(ttk.Frame):
             solucion = r.solucion
             datos = [f"{len(r.pasos)} pasos de eliminación"]
             if r.tipo == "infinitas":
-                datos.insert(0, "Solución particular (libres = 0); la general, en el procedimiento")
+                parametros = sorted(set(re.findall(r"t[₀-₉]+", r.general))) or ["t"]
+                datos.insert(0, f"Solución general ({', '.join(parametros)} ∈ ℝ). Con "
+                                f"{' = '.join(parametros)} = 0 sale una solución particular (en el procedimiento).")
             if r.solucion:
                 datos.append(f"residuo ‖b − AX‖∞ = {ps.g(r.residuo, 3)}")
             self.tabla.definir_filas([(i + 1, ps.titulo_paso(p)) for i, p in enumerate(r.pasos)])
@@ -625,7 +686,12 @@ class VistaSistemas(ttk.Frame):
             self.estado.configure(text="✓ Convergencia alcanzada" if r.convergio else "✗ Sin convergencia",
                                   style="Panel.Exito.TLabel" if r.convergio else "Panel.Error.TLabel")
             solucion = r.solucion
-            datos = [f"{len(r.iteraciones)} iteraciones",
+            estimadas = self._estimacion_iteraciones()
+            if not r.convergio and estimadas and estimadas > len(r.iteraciones):
+                datos_extra = f"Se estimaban ≈ {estimadas} iteraciones: sube «Máx. iter.»"
+            else:
+                datos_extra = ""
+            datos = [datos_extra, f"{len(r.iteraciones)} iteraciones",
                      f"residuo ‖b − AX‖∞ = {ps.g(r.iteraciones[-1].residuo, 3) if r.iteraciones else '—'}",
                      f"ρ(T) ≈ {r.radio_espectral:.4f}" if r.radio_espectral is not None else "", r.motivo]
             total = len(r.iteraciones)
@@ -636,9 +702,13 @@ class VistaSistemas(ttk.Frame):
         n = len(self.variables)
         # Con más incógnitas la letra baja un punto para que la tarjeta no se desborde.
         self.valor.configure(font=fuente(13 if n <= 4 else 12 if n <= 6 else 10, "bold", mono=True))
-        self.valor.configure(text="\n".join(
-            f"{nombre_bonito(v)} = {str(q).replace('-', '−') if exacta else ps.g(x, 10)}"
-            for v, x, q in zip(self.variables, solucion, exacta or solucion)) or "—")
+        if directo and r.tipo == "infinitas" and r.general:
+            # La forma paramétrica es la respuesta: x₁ = −25 + 3t₁ …, con las libres como parámetros.
+            self.valor.configure(text=r.general.replace("  (libre)", ""))
+        else:
+            self.valor.configure(text="\n".join(
+                f"{nombre_bonito(v)} = {str(q).replace('-', '−') if exacta else ps.g(x, 10)}"
+                for v, x, q in zip(self.variables, solucion, exacta or solucion)) or "—")
         # El selector «1/4» ya indica el modo exacto; los decimales están en el procedimiento.
         self.datos.configure(text="\n".join(d for d in datos if d))
         self._dibujar_grafica()
@@ -651,6 +721,12 @@ class VistaSistemas(ttk.Frame):
             self.panel.mostrar(ps.lineas_paso(r.pasos[indice]))
         else:
             self.panel.mostrar(ps.detalle_iterativo(r, indice))
+            # La fila elegida (k = indice: la fila 0 es x⁽⁰⁾) se marca en la gráfica.
+            self._k_elegido = indice
+            if self.modo_grafica == "Plano":
+                self.plano.seleccionar(f"k{indice}", centrar=True)
+            else:
+                self._dibujar_grafica(encuadrar=False)
 
     def _lineas_completas(self):
         r = self.resultado
@@ -675,13 +751,41 @@ class VistaSistemas(ttk.Frame):
                 ("2. Revisa el análisis: det(A), dominancia diagonal y ρ(T).", "normal"),
                 ("3. Elige el método y pulsa «Resolver». «Comparar J / GS» ejecuta ambos iterativos.", "normal"),
                 ("4. Cada fila de la tabla muestra aquí sus sustituciones u operaciones de fila.", "normal"),
-                ("", "normal"), ("Fórmula", "titulo"), (FORMULAS[self.metodo], "formula")]
+                ("", "normal"), ("Fórmula", "titulo"), (FORMULAS[self.metodo], "formula"),
+                ("", "normal"), ("Vector inicial x⁽⁰⁾ (Jacobi y Gauss-Seidel)", "titulo"),
+                ("Son los valores de las incógnitas con los que arranca la iteración (fila k = 0).", "normal"),
+                ("vacío         → (0, 0, 0, 0)", "formula"),
+                ("1             → (1, 1, 1, 1)   un número para todas", "formula"),
+                ("1, 2, −1, 1   → x₁ = 1, x₂ = 2, x₃ = −1, x₄ = 1", "formula"),
+                ("Un x⁽⁰⁾ cercano a la solución ahorra iteraciones, pero no decide si el método converge: "
+                 "eso depende de ρ(T) < 1.", "normal"),
+                ("", "normal"), ("La gráfica", "titulo"),
+                ("Componentes: cada xᵢ⁽ᵏ⁾ frente a k y, punteada, la solución exacta. Error log₁₀: el cambio "
+                 "entre iteraciones y la recta ρᵏ que predice el radio espectral. Plano: las rectas de un "
+                 "sistema 2×2 y el camino de las aproximaciones. ⤢ la amplía; «ⓘ Cómo leerla» la explica.",
+                 "normal")]
 
     # ================================================================ gráfica
     def _cambiar_grafica(self, modo):
         self.modo_grafica = modo
         self.selector_grafica.marcar(modo)
+        self.ayuda_grafica.texto = AYUDA_GRAFICA[modo]
         self._dibujar_grafica()
+
+    def _expandir_grafica(self, expandido):
+        """⤢ del plano: la gráfica ocupa toda la vista (sistema, parámetros y resultados se ocultan); ⤡ restaura."""
+        otros = (self._tarjeta_entrada, self._tarjeta_lateral, self._zona_resultados)
+        if expandido:
+            for widget in otros:
+                widget.grid_remove()
+            self._tarjeta_grafica.grid_configure(column=0, columnspan=3, padx=0)
+            self.rowconfigure(2, weight=0, uniform="")
+        else:
+            self._tarjeta_grafica.grid_configure(column=1, columnspan=1, padx=(0, 12))
+            for widget in otros:
+                widget.grid()
+            self.rowconfigure(2, weight=42, uniform="zonas")
+        self.after_idle(lambda: self._dibujar_grafica() if self.winfo_exists() else None)
 
     def _dibujar_plano_2x2(self):
         """Las dos rectas y su intersección (y, si hay, el camino de Jacobi / Gauss-Seidel)."""
@@ -714,7 +818,23 @@ class VistaSistemas(ttk.Frame):
             self.plano.encuadrar(*encuadre_proporcional(dibujo.encuadre, self.plano.winfo_width(),
                                                         self.plano.winfo_height()))
 
-    def _dibujar_grafica(self):
+    def _solucion_exacta(self):
+        """Solución de A·X = B por Gauss-Jordan (meta punteada en «Componentes»); None si no es única."""
+        clave = (id(self.A), id(self.b))
+        if getattr(self, "_clave_exacta", None) != clave:
+            self._clave_exacta = clave
+            try:
+                directo = ps.resolver_directo(self.A, self.b, self.variables)
+                self._exacta = directo.solucion if directo.tipo == "unica" else None
+            except (ValueError, ZeroDivisionError, OverflowError):
+                self._exacta = None
+        return self._exacta
+
+    def _dibujar_grafica(self, encuadrar=True):
+        # Nombres de los ejes según lo que se grafica (k es la iteración, no la x del sistema).
+        variables = [nombre_bonito(v) for v in self.variables[:2]] if len(self.variables) >= 2 else ["x", "y"]
+        self.plano.nombres_ejes = {"Componentes": ("k", "xᵢ⁽ᵏ⁾"), "Error log₁₀": ("k", "log₁₀‖Δx‖"),
+                                   "Plano": tuple(variables)}[self.modo_grafica]
         if self.modo_grafica == "Plano":
             self._dibujar_plano_2x2()
             return
@@ -731,12 +851,15 @@ class VistaSistemas(ttk.Frame):
             return
         self.aviso_grafica.lower(self.plano)
         if self.modo_grafica == "Componentes":
-            capas, puntos, limites = convergencia.capas_componentes(self.resultado or next(iter(iterativos.values())))
+            capas, puntos, limites = convergencia.capas_componentes(
+                self.resultado or next(iter(iterativos.values())), self._solucion_exacta())
         else:
             capas, puntos, limites = convergencia.capas_error(iterativos)
+        capas += convergencia.marcador(getattr(self, "_k_elegido", None), limites)
         self.plano.definir_capas(capas)
         self.plano.definir_puntos(puntos)
-        self.plano.encuadrar(*convergencia.encuadre(limites))
+        if encuadrar:
+            self.plano.encuadrar(*convergencia.encuadre(limites))
 
     # ================================================================ acciones
     def cargar_ejercicio(self, ejercicio):

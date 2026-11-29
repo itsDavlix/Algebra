@@ -104,8 +104,8 @@ class PruebasGaussJordanExacto(unittest.TestCase):
         r = resolver_directo(A, b, variables, exacto=True)
         self.assertEqual(r.tipo, "infinitas")
         general = r.pasos[-1].split("Solución general:")[1]
-        self.assertIn("x = 6 − 3·t₁", general)
-        self.assertIn("y = 17/5 − 8/5·t₁", general)
+        self.assertIn("x = 6 − 3t₁", general)
+        self.assertIn("y = 17/5 − (8/5)t₁", general)
         self.assertIn("w = t₁  (libre)", general)
 
     def test_ceros_de_redondeo_se_muestran_como_cero(self):

@@ -95,5 +95,58 @@ class PruebasMetodosAbiertos(unittest.TestCase):
             resolver_metodo_abierto("x^2+1", "Newton-Raphson", 1, derivada="1e-320")
 
 
+class PruebasPolosEnMetodosAbiertos(unittest.TestCase):
+    """Una tangente o secante puede cruzar la asíntota de una función racional."""
+
+    def test_newton_que_cruza_un_polo_lo_avisa(self):
+        r = resolver_metodo_abierto("1/(x-1) + x - 3", "Newton-Raphson", 0.8)
+        cruces = [p for p in r.iteraciones if p.polo is not None]
+        self.assertTrue(cruces)
+        self.assertAlmostEqual(cruces[0].polo, 1.0, places=9)
+        self.assertIn("asíntota vertical (polo) en x ≈ 1", r.advertencia)
+        self.assertIn("puede no ser la que buscabas", r.advertencia)        # convergió, pero en otra rama
+
+    def test_divergencia_por_polo_se_explica(self):
+        r = resolver_metodo_abierto("x/(x^2-4) - 1", "Newton-Raphson", 1.5)
+        self.assertFalse(r.convergio)
+        self.assertIn("x ≈ −2", r.advertencia)
+
+    def test_secante_con_semillas_a_ambos_lados(self):
+        r = resolver_metodo_abierto("(x-2)/(x-1)", "Secante", 0, 3)
+        self.assertIn("Entre x₀ y x₁ hay una asíntota vertical en x ≈ 1", r.advertencia)
+
+    def test_sin_polos_no_hay_aviso(self):
+        for ecuacion, x0 in (("x^2 - 2", 1), ("cos(x) - x", 0.5), ("1/(x-1)^2 - 4", 1.2)):
+            with self.subTest(ecuacion=ecuacion):
+                r = resolver_metodo_abierto(ecuacion, "Newton-Raphson", x0)
+                self.assertFalse(any(p.polo is not None for p in r.iteraciones))
+                self.assertNotIn("asíntota", r.advertencia)
+
+    def test_limite_en_punto_fuera_del_dominio_no_es_raiz(self):
+        """Ejercicio 47: f(x) → 0 cuando x → 0⁻, pero x = 0 no está en el dominio."""
+        for metodo, x0, x1 in (("Newton-Raphson", -2.75, None), ("Secante", -3, -2)):
+            with self.subTest(metodo=metodo):
+                r = resolver_metodo_abierto("e^(1/x) + 2x / tan(x) = 2", metodo, x0, x1)
+                self.assertFalse(r.convergio)
+                self.assertIn("x = 0 no pertenece al dominio", r.motivo)
+        r = resolver_metodo_abierto("e^(1/x) + 2x / tan(x) = 2", "Newton-Raphson", 1)
+        self.assertTrue(r.convergio)                                     # la raíz real ≈ 1.5424 sí se acepta
+        self.assertAlmostEqual(r.raiz, 1.542396, places=5)
+
+    def test_polo_se_ubica_aun_en_saltos_enormes(self):
+        from nucleo.expresiones import analizar
+        from nucleo.metodosabiertos import polo_entre
+        self.assertAlmostEqual(polo_entre(analizar("(x + 4)/(x − 1)"), -4565801.72, 22052896850.7), 1.0, places=6)
+        self.assertEqual(polo_entre(analizar("e^(1/x) + 2x / tan(x) = 2"), -2, 1), 0.0)
+
+    def test_polo_de_orden_par(self):
+        from nucleo.analisis import discontinuidades
+        from nucleo.expresiones import analizar
+        puntos = discontinuidades(analizar("1/(x-1)^2 - 4"), 0, 3)
+        self.assertEqual([(round(p.x, 9), p.tipo) for p in puntos], [(1.0, "polo")])
+        for continua in ("sin(x)", "1/(x^2+0.0001)", "e^x"):
+            self.assertEqual(discontinuidades(analizar(continua), -5, 5), [], continua)
+
+
 if __name__ == "__main__":
     unittest.main()

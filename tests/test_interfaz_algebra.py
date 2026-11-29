@@ -106,7 +106,8 @@ class PruebasVistas(unittest.TestCase):
         vista.cambiar_operacion("Independencia")
         vista.texto_conjunto.insert("1.0", "1, 2\n2, 4")
         vista.calcular()
-        self.assertEqual(vista.valor.cget("text"), "Linealmente dependientes")
+        self.assertTrue(vista.valor.cget("text").startswith("Linealmente dependientes"))
+        self.assertIn("2v₁ − v₂ = 0", vista.valor.cget("text"))             # relación no trivial
 
     def test_plano_de_vectores_y_de_sistemas(self):
         vista = self._vista(VistaVectores)

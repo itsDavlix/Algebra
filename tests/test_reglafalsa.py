@@ -5,7 +5,7 @@ import unittest
 
 from nucleo.biseccion import MAX_ITERACIONES, resolver_biseccion
 from nucleo.reglafalsa import (
-    formatear_resultado_reglafalsa, nota_estancamiento, punto_falsa_posicion,
+    nota_estancamiento, punto_falsa_posicion,
     resolver_reglafalsa,
 )
 
@@ -90,7 +90,6 @@ class PruebasReglaFalsa(unittest.TestCase):
         una = resolver_reglafalsa("x^2 - 2", 1, 2, 1e-30, 1)
         self.assertIsNone(una.error)
         self.assertIsNone(una.iteraciones[0].error)
-        self.assertIn("no disponible", formatear_resultado_reglafalsa(una))
 
     def test_entradas_invalidas(self):
         for parametros in (

@@ -1,4 +1,4 @@
-"""Los 49 ejercicios del banco, en dos capas.
+"""Los 64 ejercicios del banco, en dos capas.
 
 Núcleo: fórmula del método, pasos, tolerancia 10⁻⁶, ≥ 8 cifras, comprobación
 (A·X = B, A·A⁻¹ = I, |f(x)| o cambio de signo) y dominio controlado. Cada
@@ -18,11 +18,12 @@ from tkinter import ttk
 from nucleo import procedimientos, procedimientos_sistemas as ps
 from nucleo.analisis import comprobar_continuidad
 from nucleo.biseccion import resolver_biseccion
-from nucleo.ejercicios import MATRICES, RAICES, SISTEMAS, TODOS
+from nucleo.dependencia import relacion_dependencia
+from nucleo.ejercicios import INDEPENDENCIA, MATRICES, OPERACIONES_MATRICES, RAICES, SISTEMAS, TODOS
 from nucleo.expresiones import analizar
 from nucleo.iterativos import reordenar_para_dominancia, resolver_iterativo
 from nucleo.metodosabiertos import resolver_metodo_abierto
-from nucleo.procedimientos_matrices import calcular
+from nucleo.procedimientos_matrices import calcular, evaluar_expresiones
 from nucleo.reglafalsa import resolver_reglafalsa
 from nucleo.sistemas_texto import leer_matriz_texto, leer_sistema, leer_vector
 
@@ -71,11 +72,8 @@ def _texto(lineas):
 
 
 class PruebasNucleo(unittest.TestCase):
-    def test_estan_los_49(self):
-        documentos = {e.documento for e in TODOS if e.documento}
-        esperados = {f"P1-E{i}" for i in range(1, 20)} | {f"P2-E{i}" for i in range(1, 11)} | \
-                    {f"P3-E{i}" for i in range(1, 16)} | {f"P4-E{i}" for i in range(1, 6)}
-        self.assertEqual(documentos, esperados)
+    def test_estan_los_64(self):
+        self.assertEqual({e.numero for e in TODOS if e.numero}, set(range(1, 65)))
         for ejercicio in TODOS:
             with self.subTest(ejercicio=ejercicio.clave):
                 self.assertTrue(ejercicio.justificacion and ejercicio.enunciado and ejercicio.titulo)
@@ -98,8 +96,16 @@ class PruebasNucleo(unittest.TestCase):
                         "unica" if rango_a == len(variables) else "infinitas")
                 self.assertEqual(r.tipo, tipo)
                 self.assertEqual(r.tipo, e.esperado.get("tipo", "unica"))
-                if r.tipo != "unica":
+                if r.tipo == "infinitas":
                     self.assertIn("Solución general", r.pasos[-1])
+                    self.assertIn("t₁", r.general)                                  # forma paramétrica
+                    libres = len(variables) - len(r.pivotes)
+                    self.assertEqual(libres, e.esperado.get("libres", libres))
+                    self.assertIn(f"Variables libres ({len(variables)} − {len(r.pivotes)} = {libres})", resumen)
+                    continue
+                if r.tipo == "incompatible":
+                    self.assertTrue(any("Contradicción" in p for p in r.pasos))   # dice qué ecuación da 0 = c
+                    self.assertIn("rango(A) = ", resumen)
                     continue
                 # Comprobación A·X = B con la solución exacta del catálogo y con la calculada.
                 for fila, bi in zip(Ae, be):
@@ -147,6 +153,46 @@ class PruebasNucleo(unittest.TestCase):
                 error = max(abs(float(producto[i][j]) - (i == j)) for i in range(n) for j in range(n))
                 self.assertLess(error, 1e-12)                                     # A·A⁻¹ = I₄
                 self.assertLess(r.datos["error"], 1e-12)
+
+    # ------------------------------------------------------------ Partes VI y VII
+    def test_pivote_a_mano_en_modo_exacto(self):
+        """Con fracciones se conserva un pivote ±1 y se prefiere subir un ±1 a dividir entre 2."""
+        variables, A, b = leer_sistema("x + 2y = 5\n3x + y = 5")
+        r = ps.resolver_directo(A, b, variables, exacto=True)
+        self.assertFalse(any("Intercambiar" in p for p in r.pasos))
+        variables, A, b = leer_sistema("2x + y = 4\nx + 3y = 7")
+        r = ps.resolver_directo(A, b, variables, exacto=True)
+        self.assertIn("hay un 1", r.pasos[1])
+        r = ps.resolver_directo(A, b, variables)                               # decimales: pivoteo parcial
+        self.assertFalse(any("Intercambiar" in p for p in r.pasos))
+
+    def test_operaciones_con_matrices(self):
+        for e in OPERACIONES_MATRICES:
+            with self.subTest(ejercicio=e.numero):
+                exactas = {n: [[Fraction(v) for v in fila] for fila in leer_matriz_texto(e.datos[n])]
+                           for n in "ABC" if n in e.datos}
+                r = evaluar_expresiones(e.datos["expresiones"], {n: leer_matriz_texto(e.datos[n]) for n in exactas})
+                self.assertEqual([[[int(v) for v in f] for f in m] for _, m in r.datos["resultados"]],
+                                 e.esperado["resultados"])
+                self.assertTrue(any("Operar entrada por entrada" in p for p in r.pasos))
+                # Cálculo independiente de la primera expresión (todas son sumas o restas con escalares).
+                etiqueta, matriz = r.datos["resultados"][0]
+                self.assertTrue(all("✓" in t for t, _ in r.verificacion))
+
+    def test_independencia_y_relacion(self):
+        from interfaz.vistaVectores import _leer
+        import re as _re
+        for e in INDEPENDENCIA:
+            with self.subTest(ejercicio=e.numero):
+                vectores = [_leer(g, "v") for g in _re.findall(r"\(([^()]*)\)", e.datos["conjunto"])]
+                alfa, pasos = relacion_dependencia(vectores)
+                self.assertEqual(alfa, e.esperado["alfa"])
+                suma = [sum(a * Fraction(v[i]) for a, v in zip(alfa, vectores)) for i in range(len(vectores[0]))]
+                self.assertTrue(all(x == 0 for x in suma))               # α es una relación no trivial real
+                self.assertTrue(any(a != 0 for a in alfa))
+                self.assertTrue(any(p.startswith("VERIFICACIÓN.") and "✓" in p for p in pasos))
+                self.assertTrue(any("Despejar" in p for p in pasos))
+                self.assertTrue(any("Solución general" in p for p in pasos))   # de dónde sale α
 
     def test_matriz_singular_se_justifica(self):
         r = calcular("A⁻¹", [[1, 2, 3, 4], [2, 4, 6, 8], [0, 1, 0, 1], [1, 0, 1, 0]])
@@ -238,16 +284,37 @@ class PruebasInterfaz(unittest.TestCase):
                 if e.datos.get("exacto"):
                     self.assertEqual(vista.modo_numeros, "Fracciones")
                     self.assertIn("/", vista.valor.cget("text") + "/")
+                if e.esperado.get("tipo") == "infinitas":
+                    self.assertIn("t₁", vista.valor.cget("text"))                  # la general, en la tarjeta
 
     def test_matrices(self):
         from interfaz.vistaMatrices import VistaMatrices
         vista = self._vista(VistaMatrices)
+        for e in OPERACIONES_MATRICES:
+            with self.subTest(ejercicio=e.numero):
+                vista.cargar_ejercicio(e)
+                self._asentar()
+                texto = vista.valor.get("1.0", "end")
+                for etiqueta, _ in vista.resultado.datos["resultados"]:
+                    self.assertIn(f"{etiqueta} =", texto)
+                self.assertEqual(vista.marcos["C"].winfo_ismapped(), True)
         for e in MATRICES:
             with self.subTest(ejercicio=e.documento):
                 vista.cargar_ejercicio(e)
                 self._asentar()
                 self.assertIn("A·A⁻¹ = I", vista.valor.get("1.0", "end"))
                 self.assertTrue(vista.tabla.filas)
+
+    def test_vectores(self):
+        from interfaz.vistaVectores import VistaVectores
+        vista = self._vista(VistaVectores)
+        for e in INDEPENDENCIA:
+            with self.subTest(ejercicio=e.numero):
+                vista.cargar_ejercicio(e)
+                self._asentar()
+                self.assertIn("Linealmente dependientes", vista.valor.cget("text"))
+                self.assertIn(" = 0", vista.valor.cget("text"))
+                self.assertTrue(any("Leer el sistema" in fila[1] for fila in vista.tabla.filas))
 
     def test_raices(self):
         from interfaz.raices import VistaRaiz

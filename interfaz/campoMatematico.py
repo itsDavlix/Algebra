@@ -13,6 +13,7 @@ import re
 import tkinter as tk
 from tkinter import ttk
 
+from interfaz.ayudas import colocar_flotante
 from interfaz.estilos import PALETA, fuente
 from nucleo.expresiones import DESCRIPCIONES, analizar, evaluar_valor, nombres_disponibles
 
@@ -207,10 +208,10 @@ class CampoMatematico(ttk.Frame):
 
     # -------------------------------------------------------- sugerencias
     def _crear_ventana_sugerencias(self):
-        self.ventana = tk.Toplevel(self)
-        self.ventana.withdraw()
-        self.ventana.overrideredirect(True)
-        self.ventana.configure(background=PALETA["borde_fuerte"])
+        # Capa dentro de la ventana principal (no una ventana aparte): en pantalla completa de
+        # macOS una ventana aparte se abriría en el escritorio, lejos de la calculadora.
+        self.ventana = tk.Frame(self.winfo_toplevel(), background=PALETA["borde_fuerte"])
+        self.ventana.colores_propios = True
         self.marco_sugerencias = tk.Frame(self.ventana, background=PALETA["tarjeta"])
         self.marco_sugerencias.pack(padx=1, pady=1)
         self.filas = []
@@ -242,11 +243,7 @@ class CampoMatematico(ttk.Frame):
         self._sugerencias = candidatos[:7]
         self._indice = 0
         self._pintar_sugerencias()
-        x = self.entrada.winfo_rootx()
-        y = self.entrada.winfo_rooty() + self.entrada.winfo_height() + 2
-        self.ventana.geometry(f"+{x}+{y}")
-        self.ventana.deiconify()
-        self.ventana.lift()
+        colocar_flotante(self.ventana, self.entrada, separacion=2)
 
     def _pintar_sugerencias(self):
         for fila in self.filas:
@@ -267,7 +264,7 @@ class CampoMatematico(ttk.Frame):
             self.filas.append(fila)
 
     def _sugerencias_visibles(self):
-        return bool(self._sugerencias) and self.ventana.winfo_viewable()
+        return bool(self._sugerencias) and self.ventana.winfo_ismapped()
 
     def _aceptar(self, nombre):
         palabra = self._palabra_actual()
@@ -283,7 +280,7 @@ class CampoMatematico(ttk.Frame):
     def _ocultar_sugerencias(self):
         self._sugerencias = []
         try:
-            self.ventana.withdraw()
+            self.ventana.place_forget()
         except tk.TclError:
             pass
 

@@ -134,30 +134,36 @@ def motivo_intercambio(matriz, fila, mejor, columna):
             f"es {elegido}, en F{mejor + 1}.")
 
 
+def pivote_a_mano(matriz, fila, columna):
+    """Pivote como se elige en el cuaderno (aritmética exacta): (fila elegida o None, motivo del intercambio).
+
+    Se queda con aᵢⱼ si es ±1; si no, sube una fila de más abajo que tenga ±1 (normalizar
+    no crea fracciones); si no hay, se queda con aᵢⱼ si no es 0; si es 0, sube la primera
+    fila con entrada no nula. El pivoteo parcial (mayor |aᵢⱼ|) se reserva para decimales,
+    donde sí reduce el error de redondeo.
+    """
+    candidatas = [i for i in range(fila, len(matriz)) if matriz[i][columna] != 0]
+    if not candidatas:
+        return None, ""
+    actual = matriz[fila][columna]
+    if abs(actual) == 1:
+        return fila, ""
+    con_uno = next((i for i in candidatas if abs(matriz[i][columna]) == 1), None)
+    if con_uno is None and actual != 0:
+        return fila, ""
+    elegida = candidatas[0] if con_uno is None else con_uno
+    valor = limpiar_numero(matriz[elegida][columna], 1).replace("-", "−")
+    if actual == 0:
+        causa = f"{_entrada(fila, columna)} = 0 no sirve de pivote (habría que dividir entre 0)"
+    else:
+        causa = f"{_entrada(fila, columna)} = {limpiar_numero(actual, 1).replace('-', '−')} sí serviría"
+    extra = "; con pivote ±1 la fila se normaliza sin crear fracciones" if con_uno is not None else ""
+    return elegida, f"{causa}, pero en F{elegida + 1} hay un {valor}{extra}." if actual != 0 else \
+        f"{causa}; en F{elegida + 1} hay un {valor}{extra}."
+
+
 def dimensiones(matriz):
     return _validar_matriz(matriz)
-
-
-def _validar_mismas_dimensiones(a, b):
-    da, db = dimensiones(a), dimensiones(b)
-    if da != db:
-        raise ValueError(f"Las matrices deben tener el mismo tamaño: A es {da[0]}×{da[1]} y B es {db[0]}×{db[1]}.")
-
-
-def sumar_matrices(a, b):
-    _validar_mismas_dimensiones(a, b)
-    return [[asegurar_finito(a[i][j] + b[i][j], f"Resultado [{i+1},{j+1}]") for j in range(len(a[0]))] for i in range(len(a))]
-
-
-def restar_matrices(a, b):
-    _validar_mismas_dimensiones(a, b)
-    return [[asegurar_finito(a[i][j] - b[i][j], f"Resultado [{i+1},{j+1}]") for j in range(len(a[0]))] for i in range(len(a))]
-
-
-def multiplicar_matriz_escalar(matriz, escalar):
-    dimensiones(matriz)
-    escalar = asegurar_finito(escalar, "El escalar")
-    return [[asegurar_finito(escalar * valor, f"Resultado [{i+1},{j+1}]") for j, valor in enumerate(fila)] for i, fila in enumerate(matriz)]
 
 
 def multiplicar_matrices(a, b):
