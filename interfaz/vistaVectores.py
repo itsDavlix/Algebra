@@ -12,6 +12,7 @@ from interfaz.dibujos import admite_plano_vectores, dibujo_vectores
 from interfaz.ventanaPlano import abrir_plano
 from interfaz.componentes import MenuEjercicios, PanelProcedimiento, SelectorSegmentado, TablaPaginada, tarjeta
 from interfaz.estilos import PALETA, fuente
+from interfaz.ejercicios_ui import contexto_ejercicio
 from nucleo.dependencia import independencia_con_pasos
 from nucleo.ejercicios import ejercicios_de
 from nucleo.expresiones import evaluar_valor
@@ -270,6 +271,8 @@ class VistaVectores(ttk.Frame):
         return lineas
 
     def _descartar(self):
+        if hasattr(self, "panel"):
+            self.panel.limpiar_contexto()
         if not getattr(self, "resultado", None):
             return
         self.resultado = None
@@ -289,6 +292,8 @@ class VistaVectores(ttk.Frame):
         self.calcular()
         self.validacion.configure(text=f"{ejercicio.dificultad} · {ejercicio.fuente}. {ejercicio.justificacion}",
                                   foreground=PALETA["exito"])
+        if self.resultado is not None:
+            self.panel.establecer_contexto(contexto_ejercicio(ejercicio, self.valor.cget("text")))
 
     def cargar_ejemplo(self):
         self.v1.set("1, 2, 3")

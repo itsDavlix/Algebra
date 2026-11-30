@@ -16,6 +16,7 @@ from interfaz.componentes import (
     MenuEjercicios, PanelProcedimiento, SelectorSegmentado, TablaPaginada, tarjeta as crear_tarjeta,
 )
 from interfaz.estilos import PALETA, fuente
+from interfaz.ejercicios_ui import contexto_ejercicio
 from interfaz.motorGrafica import PlanoCartesiano
 from interfaz.raices.configuracion import CONFIGURACION, ESTILO_PUNTO
 from interfaz.raices.grafica import GraficaMixin
@@ -257,15 +258,15 @@ class VistaRaiz(GraficaMixin, ResultadosMixin, ttk.Frame):
         tarjeta = crear_tarjeta(self.resultados, row=0, column=0, sticky="nsew", padx=(0, 12))
         ttk.Label(tarjeta, text="RESULTADO", style="Panel.Seccion.TLabel").pack(anchor="w")
         self.estado = ttk.Label(tarjeta, text="Sin calcular", style="Panel.Pendiente.TLabel")
-        self.estado.pack(anchor="w", pady=(6, 0))
+        self.estado.pack(anchor="w", pady=(3, 0))
         self.valor = ttk.Label(tarjeta, text="x ≈ —", style="Panel.Resultado.TLabel", font=fuente(17, "bold", mono=True))
-        self.valor.pack(anchor="w", pady=(2, 6))
+        self.valor.pack(anchor="w", pady=(0, 1))
         self.datos = ttk.Label(tarjeta, text="", style="Panel.Formula.TLabel", justify="left")
         self.datos.pack(anchor="w")
         # Ancho de ajuste fijo: un motivo largo no debe ensanchar la tarjeta y robar espacio a la tabla.
         self.motivo = ttk.Label(tarjeta, text="", style="Panel.Ayuda.TLabel", justify="left",
                                 wraplength=ANCHO_RESULTADO - 34)
-        self.motivo.pack(anchor="w", fill="x", pady=(8, 0))
+        self.motivo.pack(anchor="w", fill="x", pady=(3, 0))
 
     # ============================================================ métodos
     def _aplicar_metodo(self):
@@ -371,6 +372,12 @@ class VistaRaiz(GraficaMixin, ResultadosMixin, ttk.Frame):
         self.campo_tolerancia.establecer("1e-6")
         self.campo_iteraciones.establecer("100")
         self.resolver()
+        if self.resultado is not None:
+            r = self.resultado
+            respuesta = (f"{self.estado.cget('text')}: x ≈ {r.raiz:.10g}; "
+                         f"|f(x)| = {abs(r.valor_funcion):.3g}; "
+                         f"{len(r.iteraciones)} iteraciones con {self.metodo}.")
+            self.panel_procedimiento.establecer_contexto(contexto_ejercicio(ejercicio, respuesta))
         self.explicacion.configure(text=f"{ejercicio.dificultad} · {ejercicio.fuente}. {ejercicio.justificacion}")
 
     def limpiar(self):

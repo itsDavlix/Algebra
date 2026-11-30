@@ -2,7 +2,7 @@
 
 Fuentes:
 - «Banco de ejercicios: sistemas de ecuaciones lineales, matrices y ecuaciones
-  no lineales» (Partes I a IV: 49 ejercicios).
+  no lineales» (Partes I a VII: 64 ejercicios numerados).
 - «Métodos iterativos: Jacobi y Gauss-Seidel» (presentación y ejemplos paso a paso).
 
 Cada ejercicio indica el método recomendado y por qué, porque en el banco la
@@ -73,8 +73,12 @@ CLASE = "Clase Jacobi y Gauss-Seidel"
 RAICES = (
     Ejercicio("nl1", "x³ − 4x − 9 = 0", "Básico", "Bisección",
               {"funcion": "x^3 - 4x - 9", "a": "2", "b": "3"},
-              "Localice una raíz real y justifique el intervalo inicial.",
-              "f(2) = −9 < 0 y f(3) = 6 > 0: Bolzano asegura una raíz en [2, 3]. Bisección garantiza "
+              "Localice una raíz real y determine un intervalo inicial que sustente la búsqueda. Explique por qué "
+              "los valores iniciales seleccionados son apropiados.",
+              "Se eligen a = 2 y b = 3 porque son enteros sencillos cuyos valores de la función tienen signos "
+              "opuestos: f(2) = −9 < 0 y f(3) = 6 > 0. Como el polinomio es continuo, el teorema de Bolzano "
+              "garantiza al menos una raíz en [2, 3]. Así, el intervalo encierra una raíz y permite aplicar "
+              "Bisección, que garantiza "
               "convergencia y su cota (b − a)/2ⁿ indica de antemano cuántas iteraciones hacen falta.",
               f"{BANCO}, Parte III, ejercicio 1", {"raiz": 2.7065279545}),
     Ejercicio("nl8", "x³ + x − 1 = 0", "Básico", "Newton-Raphson",

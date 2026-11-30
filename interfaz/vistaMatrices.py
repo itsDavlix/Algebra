@@ -10,6 +10,7 @@ from tkinter import ttk
 from interfaz.campoMatematico import CampoValor
 from interfaz.componentes import ajustar_letra_de_texto, MenuEjercicios, PanelProcedimiento, SelectorSegmentado, TablaPaginada, tarjeta
 from interfaz.estilos import PALETA, fuente
+from interfaz.ejercicios_ui import contexto_ejercicio
 from nucleo.determinantes import recomendar_metodo
 from nucleo.ejercicios import MATRICES_BANCO, ejercicios_de
 from nucleo.procedimientos_matrices import BINARIAS, OPERACIONES, calcular, evaluar_expresiones, matriz_texto, numero
@@ -345,6 +346,8 @@ class VistaMatrices(ttk.Frame):
         return lineas
 
     def _descartar(self):
+        if hasattr(self, "panel"):
+            self.panel.limpiar_contexto()
         if self.resultado is None:
             return
         self.resultado = None
@@ -380,12 +383,18 @@ class VistaMatrices(ttk.Frame):
             self.calcular()
             self.validacion.configure(text=f"{ejercicio.dificultad} · {ejercicio.fuente}. {ejercicio.justificacion}",
                                       foreground=PALETA["exito"])
+            if self.resultado is not None:
+                respuesta = self.valor.get("1.0", "end").strip()
+                self.panel.establecer_contexto(contexto_ejercicio(ejercicio, respuesta))
             return
         self.cambiar_operacion("A⁻¹")
         self._escribir("A", ejercicio.datos["matriz"])
         self.calcular()
         self.validacion.configure(text=f"{ejercicio.dificultad} · {ejercicio.fuente}. {ejercicio.justificacion}",
                                   foreground=PALETA["exito"])
+        if self.resultado is not None:
+            respuesta = self.valor.get("1.0", "end").strip()
+            self.panel.establecer_contexto(contexto_ejercicio(ejercicio, respuesta))
 
     def cargar_ejemplo(self):
         filas, _ = MATRICES_BANCO[2]

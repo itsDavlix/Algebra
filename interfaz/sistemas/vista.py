@@ -16,6 +16,7 @@ from interfaz.componentes import (
 )
 from interfaz.dibujos import admite_plano_sistema, dibujo_sistema, encuadre_proporcional
 from interfaz.estilos import PALETA, fuente
+from interfaz.ejercicios_ui import contexto_ejercicio
 from interfaz.motorGrafica import PlanoCartesiano
 from interfaz.sistemas import convergencia
 from nucleo import procedimientos_sistemas as ps
@@ -161,7 +162,8 @@ class VistaSistemas(ttk.Frame):
         self.vista_previa.grid(row=2, column=0, sticky="w", pady=(8, 0))
         self.estado_entrada = ttk.Label(entrada, style="Panel.Ayuda.TLabel", justify="left", wraplength=320)
         self.estado_entrada.grid(row=3, column=0, sticky="ew", pady=(4, 0))
-        ttk.Label(entrada, text="Variables: x, y, z, w o x₁, x₂… · coeficientes: 3, −2.5, 1/3 · "
+        ttk.Label(entrada, text="Variables: x, y, z, w o x₁, x₂… (también x1, x_1, x^1) · "
+                                "coeficientes: 3, −2.5, 1/3 · "
                                 "también filas «a b c | d»", style="Panel.Tenue.TLabel",
                   wraplength=320).grid(row=4, column=0, sticky="w", pady=(4, 0))
 
@@ -327,7 +329,7 @@ class VistaSistemas(ttk.Frame):
         zona.columnconfigure(0, minsize=250)
         zona.columnconfigure(1, weight=3)
         zona.columnconfigure(2, weight=2, minsize=320)
-        tarjeta_resultado = tarjeta(zona, padding=(14, 10), row=0, column=0, sticky="nsew", padx=(0, 12))
+        tarjeta_resultado = tarjeta(zona, padding=(14, 6), row=0, column=0, sticky="nsew", padx=(0, 12))
         cabecera_resultado = ttk.Frame(tarjeta_resultado, style="Panel.TFrame")
         cabecera_resultado.pack(fill="x")
         cabecera_resultado.columnconfigure(0, weight=1)
@@ -344,12 +346,12 @@ class VistaSistemas(ttk.Frame):
             AyudaEmergente(etiqueta, ayuda)
         self.selector_numeros.grid_remove()
         self.estado = ttk.Label(tarjeta_resultado, text="Sin calcular", style="Panel.Pendiente.TLabel")
-        self.estado.pack(anchor="w", pady=(6, 4))
+        self.estado.pack(anchor="w", pady=(3, 2))
         self.valor = ttk.Label(tarjeta_resultado, text="", style="Panel.Formula.TLabel", justify="left",
                                font=fuente(13, "bold", mono=True))
         self.valor.pack(anchor="w")
         self.datos = ttk.Label(tarjeta_resultado, style="Panel.Ayuda.TLabel", justify="left", wraplength=220)
-        self.datos.pack(anchor="w", pady=(8, 0))
+        self.datos.pack(anchor="w", pady=(4, 0))
         self.tabla = TablaPaginada(zona, "ITERACIONES", al_elegir=self._al_elegir_fila,
                                    titulo_ventana=lambda: f"{self.metodo} · tabla completa")
         self.tabla.grid(row=0, column=1, sticky="nsew", padx=(0, 12))
@@ -652,6 +654,8 @@ class VistaSistemas(ttk.Frame):
         self.panel.mostrar(self.comparacion)
 
     def _descartar(self):
+        if hasattr(self, "panel"):
+            self.panel.limpiar_contexto()
         if getattr(self, "resultado", None) is None and not getattr(self, "resultados", None):
             return
         self.resultado, self.resultados, self.comparacion = None, {}, None
@@ -877,6 +881,10 @@ class VistaSistemas(ttk.Frame):
             self.reordenar()
         self.resolver()
         self._validar(f"{ejercicio.dificultad} · {ejercicio.fuente}. {ejercicio.justificacion}", "ok")
+        if self.resultado is not None:
+            respuesta = "\n".join(texto for texto in (
+                self.estado.cget("text"), self.valor.cget("text"), self.datos.cget("text")) if texto)
+            self.panel.establecer_contexto(contexto_ejercicio(ejercicio, respuesta))
 
     def cargar_ejemplo(self):
         self.variable_x0.set("0, 0, 0, 0")

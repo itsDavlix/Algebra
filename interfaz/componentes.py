@@ -421,6 +421,8 @@ class PanelProcedimiento(ttk.Frame):
         super().__init__(padre, style="Tarjeta.TFrame", padding=14)
         self.es_panel = True
         self.completo = completo
+        self.contexto = []
+        self.lineas_actuales = []
         self.titulo_ventana = titulo_ventana
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
@@ -445,15 +447,27 @@ class PanelProcedimiento(ttk.Frame):
         self.texto.configure(yscrollcommand=barra.set)
 
     def mostrar(self, lineas):
-        escribir_lineas(self.texto, lineas)
+        self.lineas_actuales = list(lineas)
+        escribir_lineas(self.texto, self.contexto + self.lineas_actuales)
+
+    def establecer_contexto(self, lineas):
+        """Fija el enunciado y la respuesta para la vista, copia y procedimiento completo."""
+        self.contexto = list(lineas)
+        escribir_lineas(self.texto, self.contexto + self.lineas_actuales)
+
+    def limpiar_contexto(self):
+        if not self.contexto:
+            return
+        self.contexto = []
+        escribir_lineas(self.texto, self.lineas_actuales)
 
     def copiar(self):
         """Copia el procedimiento completo (no solo el paso mostrado) como texto plano."""
-        copiar_texto(self, lineas_a_texto(self.completo()), self.boton_copiar)
+        copiar_texto(self, lineas_a_texto(self.contexto + self.completo()), self.boton_copiar)
 
     def abrir_completo(self):
         titulo = self.titulo_ventana() if callable(self.titulo_ventana) else self.titulo_ventana
-        return ventana_texto(self, "procedimiento", titulo, self.completo())
+        return ventana_texto(self, "procedimiento", titulo, self.contexto + self.completo())
 
 
 # ---------------------------------------------------------------- ejercicios

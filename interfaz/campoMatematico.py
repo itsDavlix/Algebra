@@ -166,6 +166,13 @@ class CampoMatematico(ttk.Frame):
         return self._insertar(ATAJOS[tecla][0])
 
     def _tecla(self, evento):
+        # En algunos teclados (especialmente español en Windows), ^ es una
+        # tecla muerta y Tk la entrega como ``dead_circumflex`` sin carácter.
+        # Insertarlo aquí evita que la potencia desaparezca al escribirla a
+        # mano; el parser seguirá recibiendo el operador ASCII ^.
+        if evento.keysym in ("dead_circumflex", "asciicircum"):
+            self.entrada.insert("insert", "^")
+            return "break"
         if self._sugerencias_visibles():
             if evento.keysym in ("Down", "Up"):
                 self._indice = (self._indice + (1 if evento.keysym == "Down" else -1)) % len(self._sugerencias)

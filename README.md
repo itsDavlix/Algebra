@@ -107,7 +107,7 @@ Las tres vistas usan el mismo diseño que las de raíces: operación, datos, res
 - **Vectores:** suma, resta, escalar, producto punto, producto cruz en R³, norma, combinación lineal e independencia lineal. Las componentes aceptan `1/3`, `sqrt(2)` o `pi`.
 - **Matrices:** det(A) por cofactores o LU (comprobado con el otro método), A⁻¹, transpuesta, rango, A ± B, A·B y k·A. Las entradas aceptan fracciones, y «Mostrar fracciones exactas» presenta, por ejemplo, `17/73` en lugar de `0.23287671`.
   - La inversa sigue el orden del banco de ejercicios: primero justifica con det(A) ≠ 0, luego reduce [A | I] → [I | A⁻¹] y por último verifica A·A⁻¹ = I con su error máximo.
-- **Sistemas lineales A·X = B:** el sistema se escribe tal cual (`−3x − y + 4z + 5w = −6`, `10x₁ − x₂ + 2x₃ = 6` o filas `a b c | d`) y se muestra su matriz aumentada.
+- **Sistemas lineales A·X = B:** el sistema se escribe tal cual (`−3x − y + 4z + 5w = −6`, `10x₁ − x₂ + 2x₃ = 6` o filas `a b c | d`). Para variables indexadas acepta `x₁`, `x1`, `x_1` y `x^1`; fracciones como `(2/3)x^2` también se leen correctamente. Se muestra su matriz aumentada.
   - **Gauss-Jordan** (directo): pivoteo parcial, clasificación (única, infinitas o incompatible), forma A·X = B y verificación ecuación por ecuación.
   - **Jacobi** y **Gauss-Seidel** (iterativos), según la clase:
     1. Comprueban la dominancia diagonal fila por fila.
@@ -121,7 +121,7 @@ Las tres vistas usan el mismo diseño que las de raíces: operación, datos, res
 
 ## Ejercicios guardados
 
-**Ejercicios ▾** (en cada vista) carga los **49 ejercicios del banco** agrupados por Parte y por dificultad, con su número (P1-E9). Cada uno indica el método recomendado, los valores iniciales y la justificación, porque en el banco la elección del método se evalúa. `tests/test_banco_completo.py` los recorre todos: en el núcleo (fórmula, pasos, tolerancia 10⁻⁶, ≥ 8 cifras y comprobación contra un cálculo independiente con fracciones) y en la interfaz (cada uno se carga en su vista y se resuelve sin errores).
+**Ejercicios ▾** (en cada vista) carga los **64 ejercicios del banco** agrupados por Parte y por dificultad, con su número (P1-E9). Cada uno indica el método recomendado, los valores iniciales y la justificación, porque en el banco la elección del método se evalúa. `tests/test_banco_completo.py` los recorre todos: en el núcleo (fórmula, pasos, tolerancia 10⁻⁶, ≥ 8 cifras y comprobación contra un cálculo independiente con fracciones) y en la interfaz (cada uno se carga en su vista y se resuelve sin errores).
 
 - **Parte I · 19 sistemas** con Gauss-Jordan. Los que piden aritmética exacta o la aconsejan (P1-E12, 13, 14, 15, 17, 19) se cargan en fracciones. P1-E14 tiene infinitas soluciones (rango 3). Variantes iterativas:
   - P1-E9, E10 y E11: Gauss-Seidel tras reordenar (en E10 y E11 Jacobi no converge en ningún orden).
@@ -129,7 +129,10 @@ Las tres vistas usan el mismo diseño que las de raíces: operación, datos, res
   - P1-E1: Jacobi diverge (ρ ≈ 2).
 - **Parte II · 10 matrices:** det(A), A⁻¹ y A·A⁻¹ = I₄.
 - **Parte III · 15 ecuaciones:** E1–E10 con el método justificado; E11–E15 con el método que sugiere el banco.
-- **Parte IV · 5 ecuaciones fraccionarias o compuestas**, con su dominio. P4-E2 y P4-E5 no traen lado derecho en el documento: se toman como «= 0» (igualdad supuesta, indicada en el enunciado) y se resuelven por despeje exacto y numéricamente. P4-E2 (raíz triple) se guarda también con falsa posición como contraejemplo de estancamiento.
+- **Parte IV · 5 ecuaciones fraccionarias o compuestas**, con su dominio. P4-E2 y P4-E5 muestran fracciones apiladas en Word; se cargan como `2x³/(x − 3) = 0` y `(x + 4)/(x − 1) = 0`. P4-E2 (raíz triple) se guarda también con falsa posición como contraejemplo de estancamiento.
+- **Parte V · 5 sistemas no cuadrados:** sistemas compatibles indeterminados e incompatibles, con variables libres y contradicciones.
+- **Parte VI · 5 ejercicios de operaciones con matrices rectangulares:** sumas, restas y combinaciones con escalares.
+- **Parte VII · 5 conjuntos de vectores:** independencia, dependencia y relaciones lineales en R³ y R⁴.
 - **Clase de Jacobi y Gauss-Seidel:** el sistema guía y la actividad en parejas.
 
 Al validar los documentos se encontraron errores en algunas diapositivas paso a paso. Las tablas de iteraciones son correctas; la calculadora reproduce las tablas.

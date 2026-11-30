@@ -279,7 +279,10 @@ class PruebasInterfaz(unittest.TestCase):
                 self.assertIsNotNone(vista.resultado)
                 self.assertEqual(vista.metodo, e.metodo)
                 self.assertTrue(vista.tabla.filas)
-                self.assertTrue(vista.panel.texto.get("1.0", "end").strip())
+                informe = vista.panel.texto.get("1.0", "end")
+                self.assertIn("ENUNCIADO", informe)
+                self.assertIn(e.enunciado, informe)
+                self.assertIn("RESPUESTA", informe)
                 self.assertTrue(vista.veredictos)                                 # diagnóstico visible
                 if e.datos.get("exacto"):
                     self.assertEqual(vista.modo_numeros, "Fracciones")
@@ -295,6 +298,10 @@ class PruebasInterfaz(unittest.TestCase):
                 vista.cargar_ejercicio(e)
                 self._asentar()
                 texto = vista.valor.get("1.0", "end")
+                informe = vista.panel.texto.get("1.0", "end")
+                self.assertIn("ENUNCIADO", informe)
+                self.assertIn(e.enunciado, informe)
+                self.assertIn("RESPUESTA", informe)
                 for etiqueta, _ in vista.resultado.datos["resultados"]:
                     self.assertIn(f"{etiqueta} =", texto)
                 self.assertEqual(vista.marcos["C"].winfo_ismapped(), True)
@@ -304,6 +311,10 @@ class PruebasInterfaz(unittest.TestCase):
                 self._asentar()
                 self.assertIn("A·A⁻¹ = I", vista.valor.get("1.0", "end"))
                 self.assertTrue(vista.tabla.filas)
+                informe = vista.panel.texto.get("1.0", "end")
+                self.assertIn("ENUNCIADO", informe)
+                self.assertIn(e.enunciado, informe)
+                self.assertIn("RESPUESTA", informe)
 
     def test_vectores(self):
         from interfaz.vistaVectores import VistaVectores
@@ -315,6 +326,10 @@ class PruebasInterfaz(unittest.TestCase):
                 self.assertIn("Linealmente dependientes", vista.valor.cget("text"))
                 self.assertIn(" = 0", vista.valor.cget("text"))
                 self.assertTrue(any("Leer el sistema" in fila[1] for fila in vista.tabla.filas))
+                informe = vista.panel.texto.get("1.0", "end")
+                self.assertIn("ENUNCIADO", informe)
+                self.assertIn(e.enunciado, informe)
+                self.assertIn("RESPUESTA", informe)
 
     def test_raices(self):
         from interfaz.raices import VistaRaiz
@@ -334,6 +349,14 @@ class PruebasInterfaz(unittest.TestCase):
                 self.assertTrue(vista.plano.puntos)                                # aproximaciones en la gráfica
                 self.assertTrue(vista.plano.funcion is not None)
                 self.assertTrue(math.isfinite(vista.resultado.raiz))
+                informe = vista.panel_procedimiento.texto.get("1.0", "end")
+                self.assertIn("ENUNCIADO", informe)
+                self.assertIn(e.enunciado, informe)
+                self.assertIn("RESPUESTA", informe)
+                self.assertIn("MÉTODO Y JUSTIFICACIÓN", informe)
+                if e.clave == "nl2":
+                    self.assertIn("x ≈ 0.91000", informe)
+                    self.assertIn("otra raíz positiva cerca de 3.733", informe)
 
 
 if __name__ == "__main__":

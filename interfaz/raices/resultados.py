@@ -140,6 +140,8 @@ class ResultadosMixin:
 
     def _descartar_resultado(self):
         """Los resultados dejan de valer si cambian la función o los valores."""
+        if hasattr(self, "panel_procedimiento"):
+            self.panel_procedimiento.limpiar_contexto()
         if (getattr(self, "resultado", None) is None and not self.resultados_por_metodo
                 and self.comparacion is None and hasattr(self, "tabla")):
             return

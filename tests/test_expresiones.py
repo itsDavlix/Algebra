@@ -19,6 +19,13 @@ class PruebasNormalizacion(unittest.TestCase):
             with self.subTest(entrada=entrada):
                 self.assertEqual(analizar(entrada).texto, esperado)
 
+    def test_acepta_variantes_visuales_del_operador_potencia(self):
+        for entrada in ("x＾2", "xˆ2"):
+            with self.subTest(entrada=entrada):
+                expresion = analizar(entrada)
+                self.assertEqual(expresion.texto, "x^2")
+                self.assertEqual(expresion(3), 9)
+
     def test_notacion_legible(self):
         casos = {
             "x^3 - x - 2": "x³ − x − 2", "3*(x+1)^2": "3(x + 1)²",

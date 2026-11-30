@@ -2,7 +2,7 @@
 
 Acepta, una ecuación por línea:
     -3x - y + 4z + 5w = -6          (variables de una letra)
-    10x₁ − x₂ + 2x₃ = 6             (variables con subíndice: x1, x₁, x_1)
+    10x₁ − x₂ + 2x₃ = 6             (variables con subíndice: x1, x₁, x_1, x^1)
     2.5a + b/2 = 1                  (decimales y fracciones como coeficientes)
     (1/2)x₂ − (1/3)w = 7/5          (coeficientes entre paréntesis, como en los documentos)
 o filas numéricas «a₁ a₂ … aₙ | b» (o con el término independiente al final).
@@ -25,7 +25,11 @@ _NUMERO = re.compile(r"([+-])?(" + _COEFICIENTE + r")")
 
 
 def _normalizar(texto):
-    return (texto.translate(_SUBINDICES).replace("−", "-").replace("–", "-")
+    texto = texto.translate(_SUBINDICES)
+    # En un sistema lineal, x^1, x^2, ... suele ser una forma manual de
+    # escribir las variables indexadas x₁, x₂, ... (no potencias de x).
+    texto = re.sub(r"([a-zA-Z])\s*\^\s*(\d+)", r"\1\2", texto)
+    return (texto.replace("−", "-").replace("–", "-")
             .replace("·", "*").replace("×", "*").replace(",", "."))
 
 
