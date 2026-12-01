@@ -62,6 +62,21 @@ class CampoMatematico(ttk.Frame):
                                  font=fuente(12, mono=True), width=ancho)
         self.entrada.grid(row=0, column=1, sticky="ew")
         self.entrada.entrada_matematica = True
+        self.menu_simbolos = tk.Menu(self, tearoff=0)
+        for etiqueta_simbolo, accion in (
+            ("√  Raíz cuadrada", lambda: self._insertar("sqrt")),
+            ("π  Pi", lambda: self._insertar("pi")),
+            ("^  Potencia", lambda: self._insertar("^")),
+        ):
+            self.menu_simbolos.add_command(label=etiqueta_simbolo, command=accion)
+        self.menu_simbolos.add_separator()
+        for etiqueta_simbolo, texto in (("+  Suma", "+"), ("−  Resta", "-"),
+                                        ("×  Multiplicación", "*"), ("÷  División", "/"),
+                                        ("( )  Paréntesis", "()")):
+            self.menu_simbolos.add_command(
+                label=etiqueta_simbolo, command=lambda t=texto: self._insertar_simbolo(t))
+        self.boton_simbolos = ttk.Menubutton(self, text="Símbolos", menu=self.menu_simbolos)
+        self.boton_simbolos.grid(row=0, column=2, padx=(6, 0))
         # width=1: un texto largo (p. ej. un aviso) se recorta en vez de ensanchar toda la vista.
         self.vista = ttk.Label(self, text=texto_vacio, style=f"{prefijo}Pendiente.TLabel",
                                font=fuente(11), anchor="w", width=1)
@@ -139,9 +154,11 @@ class CampoMatematico(ttk.Frame):
         entrada = self.entrada
         if nombre == "^":
             entrada.insert("insert", "^")
+            entrada.focus_set()
             return "break"
         if nombre in ("pi", "e"):
             entrada.insert("insert", nombre)
+            entrada.focus_set()
             return "break"
         if entrada.selection_present():
             inicio, fin = entrada.index("sel.first"), entrada.index("sel.last")
@@ -153,7 +170,23 @@ class CampoMatematico(ttk.Frame):
             posicion = entrada.index("insert")
             entrada.insert(posicion, f"{nombre}()")
             entrada.icursor(posicion + len(nombre) + 1)
+        entrada.focus_set()
         return "break"
+
+    def _insertar_simbolo(self, simbolo):
+        """Inserta un operador en la posición del cursor, reemplazando la selección."""
+        entrada = self.entrada
+        if entrada.selection_present():
+            inicio, fin = entrada.index("sel.first"), entrada.index("sel.last")
+            entrada.delete(inicio, fin)
+            entrada.insert(inicio, simbolo)
+            posicion = inicio + len(simbolo)
+        else:
+            posicion = entrada.index("insert")
+            entrada.insert(posicion, simbolo)
+            posicion += len(simbolo)
+        entrada.icursor(posicion - 1 if simbolo == "()" else posicion)
+        entrada.focus_set()
 
     def _atajo(self, tecla, evento=None):
         # En Windows, AltGr llega como Ctrl+Alt: en teclados en español escribe
