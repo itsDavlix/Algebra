@@ -42,6 +42,8 @@ class GraficaMixin:
             self._recalcular_notables()
         self._actualizar_derivada_mostrada()
         self._al_cambiar_parametros()
+        if hasattr(self, "_detectar_ejercicio_escrito"):
+            self._detectar_ejercicio_escrito(expresion)
 
     def _habilitar_parametros(self, activo):
         """Paso ②: los valores iniciales se eligen después de ver la gráfica."""

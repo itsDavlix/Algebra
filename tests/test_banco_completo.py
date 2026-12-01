@@ -207,7 +207,13 @@ class PruebasNucleo(unittest.TestCase):
                 resumen = _texto(procedimientos.resumen(e.metodo, r))
                 self.assertIn(procedimientos.FORMULAS[e.metodo], resumen)          # fórmula del método
                 self.assertIn("Tolerancia: 1e−06", resumen)
-                self.assertTrue(r.iteraciones)
+                if not r.iteraciones:
+                    # Regula Falsi termina sin iterar cuando un extremo ya es
+                    # una raíz exacta (caso del ejercicio 46).
+                    self.assertTrue(r.convergio, r.motivo)
+                    self.assertAlmostEqual(r.raiz, e.esperado["raiz"], delta=2 * TOLERANCIA)
+                    self.assertAlmostEqual(r.valor_funcion, 0.0, delta=TOLERANCIA)
+                    continue
                 self.assertIn(f"Iteración 1", _texto(procedimientos.detalle(e.metodo, r, 0)))
                 if e.esperado.get("converge") is False:
                     self.assertFalse(r.convergio)                                  # contraejemplo

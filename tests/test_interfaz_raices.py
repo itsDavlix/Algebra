@@ -203,6 +203,19 @@ class PruebasConVentana(unittest.TestCase):
         self.assertIsNone(vista.resultado)
         self.assertEqual(vista.tabla.get_children(), ())
 
+    def test_escribir_ejercicio_precargado_carga_metodo_y_parametros(self):
+        vista = self._vista(("Bisección", "Regula Falsi"))
+        vista.campo_funcion.establecer("sqrt(2x^3/(x-3))")
+        self.raiz.update()
+        self.assertEqual(vista.metodo, "Regula Falsi")
+        self.assertEqual((vista.campos["a"].variable.get(), vista.campos["b"].variable.get()), ("-1", "0"))
+        self.assertIsNotNone(vista.resultado)
+        self.assertTrue(vista.resultado.convergio)
+        self.assertEqual(vista.resultado.raiz, 0.0)
+        informe = vista.panel_procedimiento.texto.get("1.0", "end")
+        self.assertIn("ENUNCIADO", informe)
+        self.assertIn("MÉTODO Y JUSTIFICACIÓN", informe)
+
     def test_campo_matematico_inserta_funciones_y_valida(self):
         cambios = []
         campo = CampoMatematico(self.raiz, al_cambiar=cambios.append)

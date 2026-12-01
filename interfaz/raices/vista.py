@@ -8,6 +8,7 @@ Este archivo solo arma la pantalla y coordina eventos. Las condiciones de cada
 método están en validacion.py y lo que se dibuja en el plano, en capas.py.
 """
 
+import ast
 from tkinter import ttk
 
 from interfaz.campoMatematico import CampoMatematico, CampoValor, texto_atajos
@@ -23,6 +24,7 @@ from interfaz.raices.grafica import GraficaMixin
 from interfaz.raices.resultados import ResultadosMixin
 from nucleo import procedimientos
 from nucleo.ejercicios import ejercicios_de
+from nucleo.expresiones import analizar
 
 ANCHO_RESULTADO = 250
 
@@ -36,6 +38,15 @@ class VistaRaiz(GraficaMixin, ResultadosMixin, ttk.Frame):
     def __init__(self, padre, metodos):
         super().__init__(padre, padding=(22, 18, 22, 14))
         self.metodos = (metodos,) if isinstance(metodos, str) else tuple(metodos)
+        self.ejercicios = ejercicios_de(self.metodos)
+        self._firmas_ejercicios = {}
+        for ejercicio in self.ejercicios:
+            try:
+                firma = ast.dump(analizar(ejercicio.datos["funcion"]).arbol, include_attributes=False)
+            except (KeyError, ValueError):
+                continue
+            self._firmas_ejercicios.setdefault(firma, []).append(ejercicio)
+        self._ejercicio_auto_clave = None
         self.metodo = self.metodos[0]
         self.resultados_por_metodo = {}
         self.comparacion = None
@@ -117,7 +128,7 @@ class VistaRaiz(GraficaMixin, ResultadosMixin, ttk.Frame):
             self.selector = SelectorSegmentado(informacion, self.metodos, self.cambiar_metodo)
             self.selector.grid(row=0, column=0, sticky="w", padx=(0, 16))
             ttk.Button(acciones, text="Comparar ambos", command=self.comparar).pack(side="left", padx=(0, 6))
-        self.menu_ejercicios = MenuEjercicios(acciones, ejercicios_de(self.metodos), self.cargar_ejercicio)
+        self.menu_ejercicios = MenuEjercicios(acciones, self.ejercicios, self.cargar_ejercicio)
         self.menu_ejercicios.pack(side="left", padx=(0, 6))
         ttk.Button(acciones, text="Ejemplo", command=self.cargar_ejemplo).pack(side="left", padx=(0, 6))
         ttk.Button(acciones, text="Limpiar", command=self.limpiar).pack(side="left")
@@ -359,8 +370,29 @@ class VistaRaiz(GraficaMixin, ResultadosMixin, ttk.Frame):
         self.campo_iteraciones.establecer("100")
         self.resolver()
 
+    def _detectar_ejercicio_escrito(self, expresion):
+        """Auto-load an exercise when its function matches without ambiguity."""
+        if expresion is None:
+            self._ejercicio_auto_clave = None
+            return
+        firma = ast.dump(expresion.arbol, include_attributes=False)
+        candidatos = self._firmas_ejercicios.get(firma, [])
+        del_metodo = [e for e in candidatos if e.metodo == self.metodo]
+        if len(del_metodo) == 1:
+            ejercicio = del_metodo[0]
+        elif len(candidatos) == 1:
+            ejercicio = candidatos[0]
+        else:
+            self._ejercicio_auto_clave = None
+            return
+        if ejercicio.clave == self._ejercicio_auto_clave:
+            return
+        self._ejercicio_auto_clave = ejercicio.clave
+        self.cargar_ejercicio(ejercicio)
+
     def cargar_ejercicio(self, ejercicio):
         """Carga un ejercicio guardado: cambia al método recomendado y resuelve."""
+        self._ejercicio_auto_clave = ejercicio.clave
         if ejercicio.metodo != self.metodo:
             self.cambiar_metodo(ejercicio.metodo)
         self._vista_manual = False

@@ -126,6 +126,14 @@ def resumen(metodo, resultado):
                        "formula"))
         if residuo is not None:
             lineas.append((f"Comprobación: |f(x)| = {n(residuo)}", "formula"))
+            lineas.append(("JUSTIFICACIÓN", "titulo"))
+            if resultado.raiz == 0 and valor == 0:
+                lineas.append(("Al sustituir x = 0 en la función se obtiene f(0) = 0. "
+                               "La función se anula, así que 0 es una raíz exacta.", "ok"))
+            else:
+                lineas.append((f"El método cumplió su criterio de parada. "
+                               f"Al sustituir x ≈ {n(resultado.raiz)}, queda |f(x)| = {n(residuo)} "
+                               f"(tolerancia: {n(resultado.tolerancia)}).", "normal"))
             if metodo == "Bisección" and residuo > resultado.tolerancia:
                 lineas.append((f"La cota en x cumple la tolerancia, pero |f(x)| = {n(residuo)} > {n(resultado.tolerancia)}: "
                                "f es empinada cerca de la raíz, así que un error pequeño en x da un |f| mayor. "

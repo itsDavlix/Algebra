@@ -10,7 +10,7 @@ def contexto_ejercicio(ejercicio, respuesta):
         (ejercicio.enunciado, "normal"),
         ("RESPUESTA", "formula"),
         (respuesta, "normal"),
-        ("MÉTODO Y JUSTIFICACIÓN", "formula"),
+        ("JUSTIFICACIÓN DEL MÉTODO", "formula"),
         (ejercicio.justificacion, "normal"),
         ("", "normal"),
     ]

@@ -187,6 +187,13 @@ RAICES = (
               "En una raíz triple f es casi plana: la recta secante corta lejos de 0 y siempre se mueve el "
               "mismo extremo. Con 100 iteraciones no cumple la tolerancia; compárelo con bisección.",
               f"{BANCO}, Parte IV, ejercicio 2", {"converge": False}),
+    Ejercicio("fr2_sqrt_rf", "sqrt(2x^3/(x-3)) = 0 (Regula Falsi)", "Avanzado", "Regula Falsi",
+              {"funcion": "sqrt(2x^3/(x-3))", "a": "-1", "b": "0"},
+              "Ejercicio 46. Se interpreta la expresión como igualada a cero. Dominio: x <= 0 o x > 3.",
+              "En [-1, 0], f(-1) = sqrt(1/2) > 0 y f(0) = 0. La raíz exacta está en el extremo b; "
+              "Falsa Posición la reconoce directamente. Como una raíz cuadrada nunca es negativa, "
+              "no hay un intervalo del dominio con cambio de signo para hacer iteraciones ordinarias.",
+              f"{BANCO}, Parte IV, ejercicio 2", {"raiz": 0.0}),
     Ejercicio("fr3", "e^(1/x) + 2x / tan(x) = 2", "Avanzado", "Newton-Raphson",
               {"funcion": "e^(1/x) + 2x / tan(x) = 2", "x0": "1"},
               "Dominio: x ≠ 0 (1/x) y tan(x) definida y no nula: x ≠ kπ/2.",
