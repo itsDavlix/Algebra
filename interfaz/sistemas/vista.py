@@ -6,6 +6,7 @@ resolver → resultado verificado, tabla paginada y paso a paso.
 """
 
 import re
+import unicodedata
 import tkinter as tk
 from tkinter import ttk
 
@@ -24,7 +25,7 @@ from nucleo.determinantes import determinante
 from nucleo.diagnostico import (
     FUNCIONA, NO_FUNCIONA, REORDENAR, anotar_dominancia, diagnosticar,
 )
-from nucleo.ejercicios import GUIA, ejercicios_de
+from nucleo.ejercicios import GUIA, TODOS, ejercicios_de
 from nucleo.iterativos import (
     dominancia_diagonal, matriz_iteracion, radio_espectral, reordenar_para_dominancia, resolver_iterativo,
 )
@@ -83,6 +84,7 @@ class VistaSistemas(ttk.Frame):
         self.modo_numeros = "Decimales"
         self._programado = None
         self._escribiendo = False
+        self._sugerencia_ejercicio = None
         self.ventanas = {}
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=58, uniform="zonas")
@@ -168,6 +170,10 @@ class VistaSistemas(ttk.Frame):
                                 "coeficientes: 3, −2.5, 1/3 · "
                                 "también filas «a b c | d»", style="Panel.Tenue.TLabel",
                   wraplength=320).grid(row=4, column=0, sticky="w", pady=(4, 0))
+        self.etiqueta_sugerencia = ttk.Label(entrada, text="", style="Panel.Tenue.TLabel", justify="left",
+                                             wraplength=320)
+        self.etiqueta_sugerencia.grid(row=5, column=0, sticky="ew", pady=(4, 0))
+        self.texto.bind("<Tab>", self._aceptar_sugerencia_ejercicio, add="+")
 
         grafica = tarjeta(cuerpo, padding=(14, 10), row=0, column=1, sticky="nsew", padx=(0, 12))
         self._tarjeta_grafica = grafica
@@ -400,6 +406,7 @@ class VistaSistemas(ttk.Frame):
         if self.resultado is not None:
             self.resultados[self.metodo] = self.resultado
         self.metodo = metodo
+        self._actualizar_sugerencia_ejercicio()
         self._aplicar_metodo()
         if self.A is not None:
             if metodo in ITERATIVOS:
@@ -424,15 +431,58 @@ class VistaSistemas(ttk.Frame):
         ajustar_letra_de_texto(self.texto, 12, 8)
         if self._escribiendo:
             return
+        self._actualizar_sugerencia_ejercicio()
         self.reordenado = ()  # la persona editó el sistema: ya no es el orden reordenado
         if self._programado is not None:
             self.after_cancel(self._programado)
         self._programado = self.after(250, self._analizar)
 
+    @staticmethod
+    def _normalizar_sistema_para_sugerencia(texto):
+        """Quita diferencias de espacios, subíndices y signos al comparar ejercicios."""
+        texto = unicodedata.normalize("NFKC", texto).casefold()
+        texto = texto.replace("−", "-").replace("–", "-").replace("—", "-")
+        return "".join(caracter for caracter in texto if caracter.isalnum() or caracter in "=+-/|.")
+
+    def _actualizar_sugerencia_ejercicio(self):
+        escrito = self._normalizar_sistema_para_sugerencia(self.obtener_texto())
+        self._sugerencia_ejercicio = None
+        if len(escrito) >= 8:
+            candidatos = []
+            vistos = set()
+            for ejercicio in TODOS:
+                sistema = ejercicio.datos.get("sistema")
+                if not sistema or ejercicio.metodo != self.metodo:
+                    continue
+                completo = self._normalizar_sistema_para_sugerencia(sistema)
+                if completo.startswith(escrito) and completo != escrito and completo not in vistos:
+                    vistos.add(completo)
+                    candidatos.append((len(completo), ejercicio))
+            if candidatos:
+                # Elige el ejercicio con menos texto pendiente, evitando sugerencias genéricas largas.
+                self._sugerencia_ejercicio = min(candidatos, key=lambda par: par[0])[1]
+        if self._sugerencia_ejercicio:
+            ejercicio = self._sugerencia_ejercicio
+            numero = f"{ejercicio.numero} · " if ejercicio.numero else ""
+            self.etiqueta_sugerencia.configure(
+                text=f"↳ Completar con {numero}{ejercicio.titulo} · Tab para cargar",
+                foreground=PALETA["texto_tenue"],
+            )
+        else:
+            self.etiqueta_sugerencia.configure(text="")
+
+    def _aceptar_sugerencia_ejercicio(self, _evento=None):
+        if self._sugerencia_ejercicio is None:
+            return None
+        self.cargar_ejercicio(self._sugerencia_ejercicio)
+        return "break"
+
     def obtener_texto(self):
         return self.texto.get("1.0", "end").strip()
 
     def establecer_texto(self, texto, reordenado=()):
+        self._sugerencia_ejercicio = None
+        self.etiqueta_sugerencia.configure(text="")
         self.reordenado = tuple(reordenado)
         self._escribiendo = True
         self.texto.delete("1.0", "end")
