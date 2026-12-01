@@ -91,6 +91,7 @@ class VistaVectores(ttk.Frame):
         cuerpo.columnconfigure((0, 1), weight=1, uniform="v")
         cuerpo.columnconfigure(2, minsize=300)
         datos = tarjeta(cuerpo, padding=(14, 10), row=0, column=0, sticky="nsew", padx=(0, 12))
+        self.marco_datos = datos
         datos.columnconfigure(0, weight=1)
         ttk.Label(datos, text="VECTORES", style="Panel.Seccion.TLabel").grid(row=0, column=0, sticky="w")
         self.etiqueta_v1 = ttk.Label(datos, text="V₁", style="Panel.Formula.TLabel")
@@ -98,21 +99,25 @@ class VistaVectores(ttk.Frame):
         self.v1 = tk.StringVar()
         self.entrada_v1 = ttk.Entry(datos, textvariable=self.v1, font=fuente(12, mono=True))
         self.entrada_v1.grid(row=2, column=0, sticky="ew", pady=(3, 0))
-        ttk.Label(datos, text="V₂", style="Panel.Formula.TLabel").grid(row=3, column=0, sticky="w", pady=(8, 0))
+        self.etiqueta_v2 = ttk.Label(datos, text="V₂", style="Panel.Formula.TLabel")
+        self.etiqueta_v2.grid(row=3, column=0, sticky="w", pady=(8, 0))
         self.v2 = tk.StringVar()
         self.entrada_v2 = ttk.Entry(datos, textvariable=self.v2, font=fuente(12, mono=True))
         self.entrada_v2.grid(row=4, column=0, sticky="ew", pady=(3, 0))
         self.campo_k = CampoValor(datos, "Escalar k", "El escalar k", al_enter=self.calcular)
         self.campo_k.grid(row=5, column=0, sticky="w", pady=(8, 0))
-        ttk.Label(datos, text="Componentes separadas por comas o espacios: 1, −2, 1/3",
-                  style="Panel.Tenue.TLabel").grid(row=6, column=0, sticky="w", pady=(8, 0))
+        self.ayuda_componentes = ttk.Label(datos, text="Componentes separadas por comas o espacios: 1, −2, 1/3",
+                                           style="Panel.Tenue.TLabel")
+        self.ayuda_componentes.grid(row=6, column=0, sticky="w", pady=(8, 0))
         for variable in (self.v1, self.v2):
             variable.trace_add("write", lambda *_: self._descartar())
 
         conjunto = tarjeta(cuerpo, padding=(14, 10), row=0, column=1, sticky="nsew", padx=(0, 12))
+        self.marco_conjunto = conjunto
         conjunto.columnconfigure(0, weight=1)
         conjunto.rowconfigure(1, weight=1)
-        ttk.Label(conjunto, text="CONJUNTO · un vector por línea", style="Panel.Seccion.TLabel").grid(
+        ttk.Label(conjunto, text="CONJUNTO · un vector por línea (cada uno será una columna)",
+                  style="Panel.Seccion.TLabel").grid(
             row=0, column=0, sticky="w", pady=(0, 6))
         self.texto_conjunto = tk.Text(conjunto, height=4, width=20, wrap="none", font=fuente(12, mono=True),
                                       background=PALETA["campo"], foreground=PALETA["texto"],
@@ -123,6 +128,10 @@ class VistaVectores(ttk.Frame):
         self.texto_conjunto.grid(row=1, column=0, sticky="nsew")
         self.nota_conjunto = ttk.Label(conjunto, style="Panel.Tenue.TLabel", wraplength=300, justify="left")
         self.nota_conjunto.grid(row=2, column=0, sticky="w", pady=(6, 0))
+        self.previsualizacion_conjunto = ttk.Label(conjunto, style="Panel.Ayuda.TLabel", wraplength=300,
+                                                   justify="left")
+        self.previsualizacion_conjunto.grid(row=3, column=0, sticky="w", pady=(6, 0))
+        self.texto_conjunto.bind("<<Modified>>", self._al_modificar_conjunto, add="+")
 
         lateral = tarjeta(cuerpo, padding=(14, 10), row=0, column=2, sticky="nsew")
         lateral.columnconfigure(0, weight=1)
@@ -170,15 +179,37 @@ class VistaVectores(ttk.Frame):
         self.selector.marcar(self.operacion)
         self.etiqueta_descripcion.configure(text=DESCRIPCIONES[self.operacion])
         self.etiqueta_v1.configure(text="b (vector objetivo)" if self.operacion == "Combinación lineal" else "V₁")
-        self.entrada_v1.state(["!disabled"] if "v1" in usa else ["disabled"])
-        self.entrada_v2.state(["!disabled"] if "v2" in usa else ["disabled"])
-        self.campo_k.habilitar("k" in usa)
-        activo = "conjunto" in usa
-        self.texto_conjunto.configure(state="normal" if activo else "disabled",
-                                      background=PALETA["campo"] if activo else PALETA["superficie"])
+        usa_v1, usa_v2, usa_k = (clave in usa for clave in ("v1", "v2", "k"))
+        usa_conjunto = "conjunto" in usa
+        for widget, visible in ((self.etiqueta_v1, usa_v1), (self.entrada_v1, usa_v1),
+                                (self.etiqueta_v2, usa_v2), (self.entrada_v2, usa_v2),
+                                (self.campo_k, usa_k), (self.ayuda_componentes, usa_v1 or usa_v2)):
+            if visible:
+                widget.grid()
+            else:
+                widget.grid_remove()
+        self.texto_conjunto.configure(state="normal" if usa_conjunto else "disabled",
+                                      background=PALETA["campo"] if usa_conjunto else PALETA["superficie"])
+        if usa_conjunto:
+            self.marco_conjunto.grid()
+        else:
+            self.marco_conjunto.grid_remove()
+        if usa_v1 or usa_v2 or usa_k:
+            self.marco_datos.grid()
+            self.marco_datos.grid_configure(column=0, columnspan=1 if usa_conjunto else 2)
+        else:
+            self.marco_datos.grid_remove()
+        if usa_conjunto and not (usa_v1 or usa_v2 or usa_k):
+            self.marco_conjunto.grid_configure(column=0, columnspan=2, padx=(0, 12))
+        else:
+            self.marco_conjunto.grid_configure(column=1, columnspan=1, padx=(0, 12))
         self.nota_conjunto.configure(text={"Combinación lineal": "Generadores v₁, v₂, …",
-                                           "Independencia": "Vectores del conjunto a analizar"}.get(self.operacion,
-                                                                                                 "No se usa en esta operación."))
+                                           "Independencia": "Vectores del conjunto a analizar"}.get(self.operacion, ""))
+        if usa_conjunto:
+            self.nota_conjunto.grid()
+        else:
+            self.nota_conjunto.grid_remove()
+        self.boton_plano.grid() if usa_v1 or usa_v2 or usa_k else self.boton_plano.grid_remove()
         self.validacion.configure(text="Escribe los datos activos y pulsa «Calcular».", foreground=PALETA["texto_suave"])
 
     # ---------------------------------------------------------------- cálculo
@@ -194,8 +225,31 @@ class VistaVectores(ttk.Frame):
             raise ValueError("Todos los vectores del conjunto deben tener la misma cantidad de componentes.")
         return vectores
 
+    def _al_modificar_conjunto(self, _evento=None):
+        if not self.texto_conjunto.edit_modified():
+            return
+        self.texto_conjunto.edit_modified(False)
+        self._actualizar_previsualizacion_conjunto()
+
+    def _actualizar_previsualizacion_conjunto(self):
+        """Hace visible la lectura de cada línea y el tamaño de la matriz de columnas."""
+        texto = self.texto_conjunto.get("1.0", "end").strip()
+        if not texto:
+            self.previsualizacion_conjunto.configure(text="Cada línea se interpretará como un vector.")
+            return
+        try:
+            vectores = self._conjunto()
+        except ValueError as exc:
+            self.previsualizacion_conjunto.configure(text=f"Revisa la entrada: {exc}")
+            return
+        leidos = ";  ".join(f"v{i} = {_vector_texto(vector)}" for i, vector in enumerate(vectores, 1))
+        self.previsualizacion_conjunto.configure(
+            text=f"Interpretación: {leidos}\nMatriz A: {len(vectores[0])} filas × {len(vectores)} columnas.")
+
     def calcular(self):
         op = self.operacion
+        if op == "Independencia":
+            self._actualizar_previsualizacion_conjunto()
         k = None
         try:
             v1 = _leer(self.v1.get(), "V₁") if "v1" in USA[op] else None
@@ -289,6 +343,7 @@ class VistaVectores(ttk.Frame):
         self.texto_conjunto.delete("1.0", "end")
         # Un vector por línea para que el conjunto se lea completo sin desplazarse.
         self.texto_conjunto.insert("1.0", re.sub(r"\)\s*,\s*", ")\n", ejercicio.datos["conjunto"]))
+        self._actualizar_previsualizacion_conjunto()
         self.calcular()
         self.validacion.configure(text=f"{ejercicio.dificultad} · {ejercicio.fuente}. {ejercicio.justificacion}",
                                   foreground=PALETA["exito"])

@@ -117,8 +117,10 @@ class VistaSistemas(ttk.Frame):
         acciones.grid(row=0, column=2, sticky="e")
         self.selector = SelectorSegmentado(informacion, METODOS, self.cambiar_metodo)
         self.selector.grid(row=0, column=0, sticky="w", padx=(0, 16))
-        ttk.Button(acciones, text="Comparar J / GS", command=self.comparar).pack(side="left", padx=(0, 6))
-        MenuEjercicios(acciones, ejercicios_de(METODOS), self.cargar_ejercicio).pack(side="left", padx=(0, 6))
+        self.boton_comparar = ttk.Button(acciones, text="Comparar J / GS", command=self.comparar)
+        self.boton_comparar.pack(side="left", padx=(0, 6))
+        self.menu_ejercicios = MenuEjercicios(acciones, ejercicios_de(METODOS), self.cargar_ejercicio)
+        self.menu_ejercicios.pack(side="left", padx=(0, 6))
         ttk.Button(acciones, text="Ejemplo", command=self.cargar_ejemplo).pack(side="left", padx=(0, 6))
         ttk.Button(acciones, text="Limpiar", command=self.limpiar).pack(side="left")
         cabecera_adaptable(encabezado, titulo, acciones, informacion)
@@ -202,6 +204,7 @@ class VistaSistemas(ttk.Frame):
         ttk.Label(lateral, text="② PARÁMETROS Y ANÁLISIS", style="Panel.Seccion.TLabel").grid(
             row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
         marco_x0 = ttk.Frame(lateral, style="Panel.TFrame")
+        self.marco_x0 = marco_x0
         marco_x0.grid(row=1, column=0, sticky="new", padx=(0, 6))
         etiqueta_x0 = ttk.Label(marco_x0, text="x⁽⁰⁾ ⓘ", style="Panel.Formula.TLabel", cursor="question_arrow")
         etiqueta_x0.pack(anchor="w")
@@ -231,8 +234,9 @@ class VistaSistemas(ttk.Frame):
         self.boton_reordenar = ttk.Button(botones, text="Reordenar filas", style="Panel.TButton",
                                           command=self.reordenar)
         self.boton_reordenar.grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        ttk.Button(botones, text="Resolver", style="Panel.Accion.TButton", command=self.resolver).grid(
-            row=0, column=1, sticky="ew")
+        self.boton_resolver = ttk.Button(botones, text="Resolver", style="Panel.Accion.TButton",
+                                         command=self.resolver)
+        self.boton_resolver.grid(row=0, column=1, sticky="ew")
 
     def _construir_diagnostico(self, padre):
         """Una fila por método: veredicto, motivo y estimación de iteraciones. Clic para usarlo."""
@@ -367,9 +371,24 @@ class VistaSistemas(ttk.Frame):
         self.etiqueta_formula.configure(text=FORMULAS[self.metodo])
         self.etiqueta_descripcion.configure(text=DESCRIPCIONES[self.metodo])
         iterativo = self.metodo in ITERATIVOS
-        for widget in (self.entrada_x0, self.campo_tolerancia.entrada, self.campo_iteraciones.entrada,
-                       self.boton_reordenar):
-            widget.state(["!disabled"] if iterativo else ["disabled"])
+        if iterativo:
+            self.marco_x0.grid()
+            self.campo_tolerancia.grid()
+            self.campo_iteraciones.grid()
+            self.boton_reordenar.grid()
+            self.boton_resolver.grid_configure(column=1, columnspan=1)
+            self.boton_comparar.pack(side="left", before=self.menu_ejercicios, padx=(0, 6))
+            for widget in (self.entrada_x0, self.campo_tolerancia.entrada, self.campo_iteraciones.entrada):
+                widget.state(["!disabled"])
+        else:
+            self.marco_x0.grid_remove()
+            self.campo_tolerancia.grid_remove()
+            self.campo_iteraciones.grid_remove()
+            self.boton_reordenar.grid_remove()
+            self.boton_resolver.grid_configure(column=0, columnspan=2)
+            self.boton_comparar.pack_forget()
+            for widget in (self.entrada_x0, self.campo_tolerancia.entrada, self.campo_iteraciones.entrada):
+                widget.state(["disabled"])
         if iterativo:
             self.tabla.configurar_columnas(ps.columnas_iterativas(self.variables or ("x1",)))
         else:

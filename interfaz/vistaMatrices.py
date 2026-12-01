@@ -79,8 +79,10 @@ class VistaMatrices(ttk.Frame):
         MenuEjercicios(acciones, ejercicios_de(("Inversa", "Determinante", "Expresión")), self.cargar_ejercicio).pack(
             side="left", padx=(0, 6))
         ttk.Button(acciones, text="Ejemplo", command=self.cargar_ejemplo).pack(side="left", padx=(0, 6))
-        ttk.Button(acciones, text="Ver inversa", command=self.mostrar_inversa).pack(side="left", padx=(0, 6))
-        ttk.Button(acciones, text="Limpiar", command=self.limpiar).pack(side="left")
+        self.boton_inversa = ttk.Button(acciones, text="Ver inversa", command=self.mostrar_inversa)
+        self.boton_inversa.pack(side="left", padx=(0, 6))
+        self.boton_limpiar = ttk.Button(acciones, text="Limpiar", command=self.limpiar)
+        self.boton_limpiar.pack(side="left")
         self.selector = SelectorSegmentado(encabezado, OPERACIONES, self.cambiar_operacion)
         self.selector.grid(row=1, column=0, columnspan=3, sticky="w", pady=(10, 0))
 
@@ -176,10 +178,17 @@ class VistaMatrices(ttk.Frame):
         self.etiqueta_descripcion.configure(text=DESCRIPCIONES[self.operacion])
         expresion = self.operacion == "Expresión"
         binaria = self.operacion in BINARIAS or expresion
-        self.textos["B"].configure(state="normal" if binaria else "disabled",
-                                   background=PALETA["campo"] if binaria else PALETA["superficie"])
-        self.estados["B"].configure(text="" if binaria else "No se usa en esta operación.",
-                                    foreground=PALETA["texto_tenue"])
+        # Oculta las matrices que la operación no necesita y deja que A ocupe
+        # el espacio disponible en operaciones unarias.
+        if binaria:
+            self.marcos["B"].grid()
+            self.marcos["A"].grid_configure(columnspan=1)
+            self.marcos["B"].grid_configure(column=1, columnspan=2 if not expresion else 1)
+            self.textos["B"].configure(state="normal", background=PALETA["campo"])
+            self.estados["B"].configure(text="")
+        else:
+            self.marcos["B"].grid_remove()
+            self.marcos["A"].grid_configure(column=0, columnspan=3)
         # C solo hace falta en «Expresión» (A + B + C, A − C…).
         if expresion:
             self.marcos["C"].grid()
@@ -198,6 +207,10 @@ class VistaMatrices(ttk.Frame):
             self.campo_k.grid()
         else:
             self.campo_k.grid_remove()
+        if self.operacion == "A⁻¹":
+            self.boton_inversa.pack(side="left", before=self.boton_limpiar, padx=(0, 6))
+        else:
+            self.boton_inversa.pack_forget()
         self.selector_det.marcar("Cofactores" if self.metodo_det == "cofactores" else "LU")
         self._validar_entrada("A")
 
